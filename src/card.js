@@ -66,7 +66,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .conf.estimated{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .conf.unknown{background:color-mix(in srgb,var(--causal-red) 12%,transparent);color:var(--causal-red)}
     .pos-txt .sub{font-size:11.5px;color:var(--secondary-text-color,#51636c);margin-top:3px;line-height:1.5}
-    .g-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:2px}
+    .g-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:7px}
     .g-cap{font-size:11px;color:var(--secondary-text-color,#51636c)}
     .g-val{font-size:24px;font-weight:800;line-height:1}
     .g-val small{font-size:12px;font-weight:600;color:var(--secondary-text-color,#51636c);margin-left:2px}
@@ -77,7 +77,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .status.amber{background:color-mix(in srgb,var(--causal-amber) 15%,transparent);color:var(--causal-amber)}
     .status.red{background:color-mix(in srgb,var(--causal-red) 13%,transparent);color:var(--causal-red)}
     .status.unknown{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
-    .gauge-wrap{position:relative;height:56px;margin:2px 0 4px}
+    .gauge-wrap{position:relative;height:62px;margin:2px 0 6px}
     .gauge{position:absolute;left:0;right:0;top:28px;height:12px;border-radius:6px;box-shadow:inset 0 1px 2px rgba(20,40,50,.18);background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent)}
     .gchip{position:absolute;top:1px;transform:translateX(-50%);font-size:9.5px;font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(20,40,50,.18);pointer-events:none;z-index:4;border:1px solid var(--divider-color,rgba(20,40,50,.1))}
     .gchip.o{color:var(--causal-green)} .gchip.c{color:var(--causal-red)}
@@ -93,7 +93,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .grip[aria-disabled=true]{cursor:default;opacity:.72}
     .needle{position:absolute;top:16px;width:2px;height:24px;margin-left:-1px;background:var(--primary-text-color,#15262e);border-radius:2px;box-shadow:0 0 0 1px var(--card-background-color,#fff);z-index:5;pointer-events:none}
     .needle::after{content:"目前";position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:8px;font-weight:700;color:var(--card-background-color,#fff);background:var(--primary-text-color,#15262e);border-radius:3px;padding:0 4px;white-space:nowrap;line-height:1.6}
-    .g-edge{position:absolute;top:43px;left:0;font-size:9px;color:var(--secondary-text-color,#51636c)}
+    .g-edge{position:absolute;top:45px;left:0;font-size:9px;color:var(--secondary-text-color,#51636c)}
     .g-edge.max{left:auto;right:0}
     .la{background:color-mix(in srgb,var(--primary-color,#0a6ed1) 5%,transparent);border:1px solid color-mix(in srgb,var(--primary-color,#0a6ed1) 15%,transparent);border-left:3px solid var(--primary-color,#0a6ed1);border-radius:9px;padding:7px 11px}
     .la-top{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}
