@@ -106,3 +106,10 @@ test('details drawer open-state is preserved across re-renders (hass updates reb
   assert.match(text, /querySelector\('details'\)/);
   assert.match(text, /\.open = true/);
 });
+
+test('threshold drag asks for confirmation before writing (guards against mis-drag)', async () => {
+  const text = await source('src/card.js');
+  for (const marker of ['_confirmTh', '_renderThresholdConfirm', 'confirm-th', 'cancel-th', '_commitThresholdConfirm', '_dismissThresholdConfirm', '_writeThreshold', '_dragOriginal']) {
+    assert.match(text, new RegExp(escapeRe(marker)));
+  }
+});

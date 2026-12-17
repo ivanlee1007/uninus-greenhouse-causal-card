@@ -50,6 +50,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .auto-confirm-actions{display:flex;gap:8px;justify-content:flex-end}
     .auto-confirm-actions button{font:inherit;font-size:calc(var(--fs)*0.7);font-weight:700;padding:6px 13px;border-radius:8px;border:1px solid var(--divider-color,#bbb);background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#15262e);cursor:pointer}
     .auto-confirm-actions .confirm-off{background:var(--causal-red);border-color:var(--causal-red);color:#fff}
+    .auto-confirm-actions .confirm-th{background:var(--primary-color,#0a6ed1);border-color:var(--primary-color,#0a6ed1);color:#fff}
     .auto-confirm-actions button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
     .pos{display:flex;gap:calc(var(--fs)*0.8);align-items:center;margin:0 0 12px}
     .glyph{position:relative;width:calc(var(--fs)*2.6);height:calc(var(--fs)*3.35);flex:0 0 calc(var(--fs)*2.6)}
@@ -125,6 +126,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     this._flashTimers = {};
     this._confirmAutoOff = false;
     this._autoPending = false;
+    this._confirmTh = null;        // { which, value, original } threshold change pending confirm
+    this._dragOriginal = null;     // committed value at drag start, for revert-on-cancel
     this.shadowRoot.addEventListener('click', (event) => this._onClick(event));
   }
 
@@ -205,6 +208,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
         </div>
         ${body}
         ${this._confirmAutoOff ? this._renderAutoOffConfirm() : ''}
+        ${this._confirmTh ? this._renderThresholdConfirm() : ''}
       </div>`;
 
     if (!missing) {
@@ -391,6 +395,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     if (!this._canDrag()) return;
     event.preventDefault();
     this._dragging = which;
+    const st = this._state();
+    this._dragOriginal = which === 'o' ? st.openTh : st.closeTh;
     try { grip.setPointerCapture(event.pointerId); } catch (_) { /* synthetic */ }
     const value = this._valueFromPointer(event, which);
     if (value != null) { this._draft[which] = value; this._paintGauge(); }
@@ -406,8 +412,14 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     if (this._dragging !== which) return;
     this._dragging = null;
     try { grip.releasePointerCapture(event.pointerId); } catch (_) { /* synthetic */ }
-    this._commitThreshold(which);
-    this._flashChip(which);
+    const value = this._draft[which];
+    const original = this._dragOriginal;
+    this._dragOriginal = null;
+    // No real change -> nothing to confirm or write
+    if (value == null || value === original) { this._draft[which] = null; this._paintGauge(); return; }
+    // Ask for confirmation before writing, so a mis-drag can't change the threshold
+    this._confirmTh = { which, value, original };
+    this._render();
   }
 
   _onKeydown(event, grip, which) {
@@ -435,18 +447,22 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     this._commitTimers[which] = setTimeout(() => {
       const value = this._draft[which];
       if (value == null) return;
-      const entityId = which === 'o' ? this._config.threshold_open : this._config.threshold_close;
-      if (!entityId || !this._hass || typeof this._hass.callService !== 'function') return;
-      Promise.resolve(this._hass.callService('input_number', 'set_value', { entity_id: entityId, value }))
-        .catch((error) => {
-          this._draft[which] = null;
-          this._paintGauge();
-          this.dispatchEvent(new CustomEvent('hass-notification', {
-            detail: { message: `門檻寫入失敗：${error && error.message ? error.message : error}` },
-            bubbles: true, composed: true,
-          }));
-        });
+      this._writeThreshold(which, value);
     }, 350);
+  }
+
+  _writeThreshold(which, value) {
+    const entityId = which === 'o' ? this._config.threshold_open : this._config.threshold_close;
+    if (!entityId || !this._hass || typeof this._hass.callService !== 'function') return;
+    Promise.resolve(this._hass.callService('input_number', 'set_value', { entity_id: entityId, value }))
+      .catch((error) => {
+        this._draft[which] = null;
+        this._paintGauge();
+        this.dispatchEvent(new CustomEvent('hass-notification', {
+          detail: { message: `門檻寫入失敗：${error && error.message ? error.message : error}` },
+          bubbles: true, composed: true,
+        }));
+      });
   }
 
   _flashChip(which) {
@@ -458,6 +474,39 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     this._flashTimers[which] = setTimeout(() => { chip.classList.remove('flash'); this._paintGauge(); }, 1200);
   }
 
+  // ---- threshold change confirmation (after a mouse drag) ----
+  _commitThresholdConfirm() {
+    if (!this._confirmTh) return;
+    const { which, value } = this._confirmTh;
+    this._confirmTh = null;
+    this._render();
+    this._writeThreshold(which, value);
+    this._flashChip(which);
+  }
+  _dismissThresholdConfirm() {
+    if (!this._confirmTh) return;
+    const { which } = this._confirmTh;
+    this._confirmTh = null;
+    this._draft[which] = null;   // revert to the committed value
+    this._render();
+  }
+  _renderThresholdConfirm() {
+    const { which, value, original } = this._confirmTh;
+    const label = which === 'o' ? '開啟門檻' : '關閉門檻';
+    const unit = escapeHtml(this._config.unit);
+    return `<div class="auto-confirm-overlay">
+      <div class="auto-confirm-backdrop" data-action="cancel-th"></div>
+      <div class="auto-confirm-dialog" role="dialog" aria-modal="true" aria-label="變更門檻確認">
+        <h3>變更門檻？</h3>
+        <p>確定將【${label}】從 ${formatLux(original)} 調整為 ${formatLux(value)} ${unit}？</p>
+        <div class="auto-confirm-actions">
+          <button type="button" class="confirm-th" data-action="confirm-th">確認變更</button>
+          <button type="button" data-action="cancel-th">取消</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
   // ---- automation toggle (header 自動 pill) ----
   _onClick(event) {
     const action = event.target.closest?.('[data-action]')?.dataset.action;
@@ -465,6 +514,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     if (action === 'toggle-automation') this._onToggleAutomation();
     else if (action === 'confirm-auto-off') this._commitAutomation(false);
     else if (action === 'cancel-auto-off') this._dismissAutoOff();
+    else if (action === 'confirm-th') this._commitThresholdConfirm();
+    else if (action === 'cancel-th') this._dismissThresholdConfirm();
   }
   _onToggleAutomation() {
     if (this._autoPending) return;
