@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url);
+async function source(path) {
+  return readFile(new URL(path, root), 'utf8');
+}
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+test('card exposes Home Assistant custom-card lifecycle', async () => {
+  const text = await source('src/card.js');
+  for (const marker of ['getConfigElement', 'getStubConfig', 'getGridOptions', 'connectedCallback', 'disconnectedCallback', 'setConfig']) {
+    assert.match(text, new RegExp(marker));
+  }
+});
+
+test('card and editor use native Web Components (no Lit) to avoid HA Lit patch corruption', async () => {
+  const card = await source('src/card.js');
+  const editor = await source('src/editor.js');
+  assert.doesNotMatch(card, /from ['"]lit['"]/);
+  assert.doesNotMatch(editor, /from ['"]lit['"]/);
+  assert.match(card, /extends HTMLElement/);
+  assert.match(editor, /extends HTMLElement/);
+});
+
+test('gauge thresholds are draggable via pointer + keyboard and write back through input_number service', async () => {
+  const text = await source('src/card.js');
+  for (const marker of ["callService('input_number'", 'set_value', 'pointerdown', 'pointermove', 'pointerup', 'keydown', 'role="slider"', 'aria-valuenow', '_canDrag', 'is_admin']) {
+    assert.match(text, new RegExp(escapeRe(marker)));
+  }
+});
+
+test('drag uses targeted gauge paint so grip DOM (pointer capture) is never rebuilt mid-drag', async () => {
+  const text = await source('src/card.js');
+  assert.match(text, /_paintGauge/);
+  assert.match(text, /_onPointerMove[\s\S]*?_paintGauge/);
+  // the pointermove path must not call the full _render()
+  const moveBody = text.slice(text.indexOf('_onPointerMove('), text.indexOf('_onPointerUp('));
+  assert.doesNotMatch(moveBody, /this\._render\(\)/);
+});
+
+test('editor exposes domain-filtered entity pickers and config-changed', async () => {
+  const text = await source('src/editor.js');
+  for (const marker of ['ha-entity-picker', 'includeDomains', 'config-changed', 'value-changed', 'device_type', 'threshold_open', 'threshold_close', 'light_sensor', 'automation']) {
+    assert.match(text, new RegExp(escapeRe(marker)));
+  }
+});
+
+test('index registers card, editor and visual picker metadata', async () => {
+  const text = await source('src/index.js');
+  assert.match(text, /customElements\.define/);
+  assert.match(text, /uninus-greenhouse-causal-card-editor/);
+  assert.match(text, /window\.customCards/);
+  assert.match(text, /UNiNUS Greenhouse Causal Card/);
+  assert.match(text, /preview:\s*true/);
+});
+
+test('model keeps the device-resolver architecture for future device types', async () => {
+  const text = await source('src/model.js');
+  for (const marker of ['DEVICE_TYPES', 'resolveShadeState', 'resolveDeviceState', 'RESOLVERS']) {
+    assert.match(text, new RegExp(marker));
+  }
+});

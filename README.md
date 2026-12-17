@@ -1,0 +1,70 @@
+# UNiNUS Greenhouse Causal Card
+
+A Lovelace custom card for Home Assistant that shows **the "cause and effect" of a greenhouse facility device at a glance** — who, when, and why put a device (v1: shade/遮陰) into its current state. It complements `uninus-greenhouse-rollup` (integration) and `uninus-greenhouse-rollup-card` (operation card): the rollup-card answers "where is it + operate it", this card answers "why".
+
+## Features (v1: Shade 遮陰)
+
+- **Shade position visualization**: roller + fabric diagram, fabric height = shade deployment; position confidence badge (calibrated / estimated / unknown). Unknown position is shown honestly (`—`), never fabricated.
+- **Decision light gauge**: three-zone light scale (green = supports opening / amber = hysteresis / red = supports closing), needle = current light.
+- **Drag thresholds directly on the gauge**: green grip = open threshold, red grip = close threshold; drag to adjust (writes back to `input_number`), keyboard `←` `→` also works. Enabled only for admins while connected.
+- **Last-action causal chain**: light reason → time → result.
+- **Command-level motor wording**: 待機 / 移動中 — never claims "physically confirmed".
+- **Read-only**: this card performs no open/stop/close (avoids duplicate control with rollup-card).
+
+## Installation (HACS)
+
+1. HACS → Dashboards → Custom repositories, add `https://github.com/ivanlee1007/uninus-greenhouse-causal-card` (type: **Dashboard**).
+2. Install "UNiNUS Greenhouse Causal Card".
+3. The dashboard resource is added automatically (`render_readme`).
+
+## Configuration
+
+Use the visual editor (entity pickers filtered by domain — no typing entity ids), or YAML:
+
+```yaml
+type: custom:uninus-greenhouse-causal-card
+title: 外遮蔭
+device_type: shade
+cover: cover.wai_zhe_yin
+light_sensor: sensor.si_qu_guang_zhao_du_ping_jun_zhi
+automation: automation.outer_shade
+threshold_open: input_number.outer_shade_open_th
+threshold_close: input_number.outer_shade_close_th
+scale_max: 24000
+unit: lx
+```
+
+## Config reference
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `title` | string | | Card title |
+| `device_type` | string | `shade` | Device type (v1: shade only) |
+| `cover` | entity | | Shade Cover — reads `current_position` / `coverage_position` / `position_confidence` |
+| `light_sensor` | entity | | Decision light sensor |
+| `automation` | entity | | Automation — reads `last_triggered` |
+| `threshold_open` / `threshold_close` | entity | | `input_number.*` thresholds (draggable on the gauge) |
+| `scale_max` | number | `24000` | Light gauge scale maximum |
+| `unit` | string | `lx` | Light unit |
+| `show_gauge` | bool | `true` | Show the light gauge (with draggable thresholds) |
+| `show_last_action` | bool | `true` | Show the last-action causal chain |
+| `show_confidence` | bool | `true` | Show the position confidence badge |
+| `draggable_thresholds` | bool | `true` | Allow dragging thresholds on the gauge (admin only) |
+| `show_details` | bool | `false` | Show the rules / data details section |
+
+## Roadmap
+
+- **v1**: Shade (outer/inner; light single-driver causality, faithfully derived).
+- **Future**: rollup (rain/wind/temp/light multi-cause — needs per-event provenance), fan, skylight. Add a resolver to `src/model.js` + a `device_type`; the card/editor skeleton is reused as-is.
+
+## Development
+
+```bash
+npm install
+npm run build   # esbuild -> uninus-greenhouse-causal-card.js
+npm test        # node --test (unit + contract tests)
+```
+
+## License
+
+MIT
