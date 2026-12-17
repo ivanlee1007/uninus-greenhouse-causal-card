@@ -35,6 +35,20 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .hp.auto{background:color-mix(in srgb,var(--causal-green) 16%,transparent);color:var(--causal-green)}
     .hp.idle{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .hp.moving{background:color-mix(in srgb,var(--causal-amber) 18%,transparent);color:var(--causal-amber)}
+    .hp.auto-off{background:color-mix(in srgb,var(--primary-text-color,#15262e) 10%,transparent);color:var(--secondary-text-color,#51636c)}
+    button.hp{border:0;font-family:inherit;cursor:pointer;transition:filter .12s,transform .08s}
+    button.hp:hover{filter:brightness(1.1)}
+    button.hp:active{transform:scale(.95)}
+    button.hp:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
+    .auto-confirm-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;border-radius:16px}
+    .auto-confirm-backdrop{position:absolute;inset:0;background:rgba(15,30,40,.5);border-radius:16px}
+    .auto-confirm-dialog{position:relative;z-index:1;width:min(280px,86%);padding:14px;border-radius:12px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);box-shadow:0 10px 34px rgba(0,0,0,.32);font-size:12px}
+    .auto-confirm-dialog h3{margin:0 0 6px;font-size:14px}
+    .auto-confirm-dialog p{margin:0 0 12px;color:var(--secondary-text-color,#51636c);line-height:1.55}
+    .auto-confirm-actions{display:flex;gap:8px;justify-content:flex-end}
+    .auto-confirm-actions button{font:inherit;font-size:12px;font-weight:700;padding:6px 13px;border-radius:8px;border:1px solid var(--divider-color,#bbb);background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#15262e);cursor:pointer}
+    .auto-confirm-actions .confirm-off{background:var(--causal-red);border-color:var(--causal-red);color:#fff}
+    .auto-confirm-actions button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
     .pos{display:flex;gap:15px;align-items:center;margin:0 0 12px}
     .glyph{position:relative;width:50px;height:64px;flex:0 0 50px}
     .glyph .roller{position:absolute;top:0;left:0;right:0;height:8px;border-radius:4px;z-index:2;background:linear-gradient(180deg,#bcc9d0,#94a6af);box-shadow:0 1px 2px rgba(20,40,50,.2)}
@@ -107,7 +121,9 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     this._dragging = null;
     this._commitTimers = {};
     this._flashTimers = {};
-    this._boundKeydown = (event) => this._onKeydown(event);
+    this._confirmAutoOff = false;
+    this._autoPending = false;
+    this.shadowRoot.addEventListener('click', (event) => this._onClick(event));
   }
 
   set hass(value) {
@@ -145,10 +161,10 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
   // ---- state ----
   _state() { return resolveDeviceState(this._config.device_type, this._hass && this._hass.states, this._config); }
   _thresholds(state) { return { open: this._draft.o ?? state.openTh, close: this._draft.c ?? state.closeTh }; }
-  _canDrag() {
-    if (!this._config.draggable_thresholds || !this._hass) return false;
-    return this._hass.user && this._hass.user.is_admin === true;
+  _canWrite() {
+    return Boolean(this._hass && typeof this._hass.callService === 'function' && this._hass.user && this._hass.user.is_admin === true);
   }
+  _canDrag() { return this._config.draggable_thresholds && this._canWrite(); }
   _reconcileDraft() {
     const state = this._state();
     if (this._draft.o != null && state.openTh === this._draft.o) this._draft.o = null;
@@ -180,6 +196,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
           <span class="pills">${this._renderPills(state)}</span>
         </div>
         ${body}
+        ${this._confirmAutoOff ? this._renderAutoOffConfirm() : ''}
       </div>`;
 
     if (!missing) {
@@ -189,7 +206,17 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
   }
 
   _renderPills(state) {
-    const auto = state.hasAutomation ? '<span class="hp auto">自動</span>' : '';
+    let auto = '';
+    if (state.hasAutomation) {
+      const on = state.automationOn;
+      const cls = on ? 'auto' : 'auto-off';
+      const label = on ? '自動' : '自動停止';
+      if (this._canWrite() && !this._autoPending) {
+        auto = `<button type="button" class="hp ${cls}" data-action="toggle-automation" aria-pressed="${on}" title="${on ? '點擊關閉自動控制' : '點擊恢復自動控制'}">${label}</button>`;
+      } else {
+        auto = `<span class="hp ${cls}">${label}</span>`;
+      }
+    }
     const motion = state.moving ? '<span class="hp moving">移動中</span>' : '<span class="hp idle">待機</span>';
     return auto + motion;
   }
@@ -411,5 +438,52 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     chip.textContent = '✓ 已写入';
     clearTimeout(this._flashTimers[which]);
     this._flashTimers[which] = setTimeout(() => { chip.classList.remove('flash'); this._paintGauge(); }, 1200);
+  }
+
+  // ---- automation toggle (header 自動 pill) ----
+  _onClick(event) {
+    const action = event.target.closest?.('[data-action]')?.dataset.action;
+    if (!action) return;
+    if (action === 'toggle-automation') this._onToggleAutomation();
+    else if (action === 'confirm-auto-off') this._commitAutomation(false);
+    else if (action === 'cancel-auto-off') this._dismissAutoOff();
+  }
+  _onToggleAutomation() {
+    if (this._autoPending) return;
+    const state = this._state();
+    if (state.automationOn) { this._confirmAutoOff = true; this._render(); }
+    else this._commitAutomation(true);
+  }
+  _dismissAutoOff() { this._confirmAutoOff = false; this._render(); }
+  async _commitAutomation(turnOn) {
+    this._confirmAutoOff = false;
+    const entityId = this._config.automation;
+    if (!entityId || !this._canWrite()) { this._render(); return; }
+    this._autoPending = true;
+    this._render();
+    try {
+      await this._hass.callService('automation', turnOn ? 'turn_on' : 'turn_off', { entity_id: entityId });
+    } catch (error) {
+      this.dispatchEvent(new CustomEvent('hass-notification', {
+        detail: { message: `自動化${turnOn ? '啟用' : '停用'}失敗：${error && error.message ? error.message : error}` },
+        bubbles: true, composed: true,
+      }));
+    } finally {
+      this._autoPending = false;
+      this._render();
+    }
+  }
+  _renderAutoOffConfirm() {
+    return `<div class="auto-confirm-overlay">
+      <div class="auto-confirm-backdrop" data-action="cancel-auto-off"></div>
+      <div class="auto-confirm-dialog" role="dialog" aria-modal="true" aria-label="關閉自動控制確認">
+        <h3>關閉自動控制？</h3>
+        <p>遮蔭將改為手動調整，不再依光照自動開關。</p>
+        <div class="auto-confirm-actions">
+          <button type="button" class="confirm-off" data-action="confirm-auto-off">確認關閉</button>
+          <button type="button" data-action="cancel-auto-off">取消</button>
+        </div>
+      </div>
+    </div>`;
   }
 }

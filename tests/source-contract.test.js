@@ -62,3 +62,10 @@ test('model keeps the device-resolver architecture for future device types', asy
     assert.match(text, new RegExp(marker));
   }
 });
+
+test('header 自動 pill toggles the automation entity, with confirmation before turning off', async () => {
+  const text = await source('src/card.js');
+  for (const marker of ['toggle-automation', "callService('automation'", 'turn_on', 'turn_off', 'confirm-auto-off', 'cancel-auto-off', '_renderAutoOffConfirm', 'aria-pressed']) {
+    assert.match(text, new RegExp(escapeRe(marker)));
+  }
+});

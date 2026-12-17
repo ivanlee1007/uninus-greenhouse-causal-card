@@ -124,6 +124,8 @@ export function resolveShadeState(states, config) {
     closeTh: firstFinite(closeTh?.state),
     lastTriggered: automation?.attributes?.last_triggered ?? null,
     hasAutomation: Boolean(automation),
+    automationState: automation?.state ?? null,
+    automationOn: automation?.state === 'on',
   };
 }
 

@@ -95,6 +95,17 @@ test('resolveShadeState reads cover / light / thresholds / automation', () => {
   assert.equal(s.openTh, 8000);
   assert.equal(s.closeTh, 18000);
   assert.equal(s.lastTriggered, '2026-12-17T14:20:00');
+  assert.equal(s.automationState, 'on');
+  assert.equal(s.automationOn, true);
+});
+
+test('resolveShadeState: automation off and missing', () => {
+  const off = resolveShadeState({ 'automation.x': { state: 'off' } }, normalizeConfig({ automation: 'automation.x' }));
+  assert.equal(off.automationState, 'off');
+  assert.equal(off.automationOn, false);
+  const none = resolveShadeState({}, normalizeConfig({ automation: 'automation.x' }));
+  assert.equal(none.hasAutomation, false);
+  assert.equal(none.automationOn, false);
 });
 
 test('resolveShadeState: coverage falls back to 100 - current_position', () => {
