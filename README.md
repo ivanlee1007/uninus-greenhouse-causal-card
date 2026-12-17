@@ -1,5 +1,7 @@
 # UNiNUS Greenhouse Causal Card
 
+![UNiNUS Greenhouse Causal Card](assets/preview.png)
+
 A Lovelace custom card for Home Assistant that shows **the "cause and effect" of a greenhouse facility device at a glance** — who, when, and why put a device (v1: shade/遮陰) into its current state. It complements `uninus-greenhouse-rollup` (integration) and `uninus-greenhouse-rollup-card` (operation card): the rollup-card answers "where is it + operate it", this card answers "why".
 
 ## Features (v1: Shade 遮陰)
