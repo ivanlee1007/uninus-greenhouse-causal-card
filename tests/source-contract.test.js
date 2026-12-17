@@ -88,3 +88,14 @@ test('light gauge caption defaults to the sensor name with a user-editable overr
   assert.doesNotMatch(card, /四區平均/);
   assert.match(editor, /light_label/);
 });
+
+test('card type scales with container width via one clamp() base, using inline-size (never full size containment)', async () => {
+  const text = await source('src/card.js');
+  // width-based container query keeps intrinsic height; full `size` containment would collapse it
+  assert.match(text, /container-type:\s*inline-size/);
+  assert.ok(!text.includes('container-type:size'), 'must be inline-size, not size containment');
+  assert.doesNotMatch(text, /cqh/);
+  // a single --fs base drives every font size (proportional scaling, easy to tune)
+  assert.match(text, /--fs:\s*clamp\(/);
+  assert.match(text, /calc\(var\(--fs\)\s*\*/);
+});

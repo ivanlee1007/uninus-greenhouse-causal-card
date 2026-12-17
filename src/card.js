@@ -20,8 +20,8 @@ const SUN_SVG = '<svg class="la-sun" viewBox="0 0 24 24" fill="none" stroke="cur
 export class UninusGreenhouseCausalCard extends HTMLElement {
 
   static styles = `
-    :host{display:block;min-width:0}
-    .causal-card{--causal-green:#1f883d;--causal-amber:#c2810a;--causal-red:#d93a3a;
+    :host{display:block;min-width:0;container-type:inline-size}
+    .causal-card{--fs:clamp(16px,4cqw,22px);--causal-green:#1f883d;--causal-amber:#c2810a;--causal-red:#d93a3a;
       position:relative;display:block;width:100%;box-sizing:border-box;padding:14px 16px 11px;border-radius:16px;
       background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);
       border:1px solid var(--divider-color,rgba(20,40,50,.1));box-shadow:var(--material-card-shadow,0 2px 6px rgba(20,40,50,.12));
@@ -31,9 +31,9 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .causal-card.theme-dark{--card-background-color:#1b2b33;--primary-text-color:#e9eff2;--secondary-text-color:#aec0c9;--divider-color:rgba(255,255,255,.15);--primary-color:#4a9eed;--secondary-background-color:#26383f;--material-card-shadow:0 2px 10px rgba(0,0,0,.45);--causal-green:#4cc472;--causal-amber:#e0a528;--causal-red:#f06565;--cc-fab-a:#8aa5b1;--cc-fab-b:#617f8c;--cc-fab-c:#517080;--cc-fab-edge:#a7bec8}
     .hdr{display:flex;align-items:center;gap:8px;margin-bottom:11px}
     .hdr .ico{width:22px;height:22px;flex:0 0 22px;color:var(--causal-amber)}
-    .hdr .title{font-size:19px;font-weight:800;letter-spacing:.5px}
+    .hdr .title{font-size:calc(var(--fs)*1.15);font-weight:800;letter-spacing:.5px}
     .hdr .pills{margin-left:auto;display:flex;gap:6px}
-    .hp{font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.3px;white-space:nowrap}
+    .hp{font-size:calc(var(--fs)*0.62);font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.3px;white-space:nowrap}
     .hp.auto{background:color-mix(in srgb,var(--causal-green) 16%,transparent);color:var(--causal-green)}
     .hp.idle{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .hp.moving{background:color-mix(in srgb,var(--causal-amber) 18%,transparent);color:var(--causal-amber)}
@@ -44,11 +44,11 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     button.hp:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
     .auto-confirm-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;border-radius:16px}
     .auto-confirm-backdrop{position:absolute;inset:0;background:rgba(15,30,40,.5);border-radius:16px}
-    .auto-confirm-dialog{position:relative;z-index:1;width:min(280px,86%);padding:14px;border-radius:12px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);box-shadow:0 10px 34px rgba(0,0,0,.32);font-size:12px}
-    .auto-confirm-dialog h3{margin:0 0 6px;font-size:14px}
+    .auto-confirm-dialog{position:relative;z-index:1;width:min(280px,86%);padding:14px;border-radius:12px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);box-shadow:0 10px 34px rgba(0,0,0,.32);font-size:calc(var(--fs)*0.7)}
+    .auto-confirm-dialog h3{margin:0 0 6px;font-size:calc(var(--fs)*0.85)}
     .auto-confirm-dialog p{margin:0 0 12px;color:var(--secondary-text-color,#51636c);line-height:1.55}
     .auto-confirm-actions{display:flex;gap:8px;justify-content:flex-end}
-    .auto-confirm-actions button{font:inherit;font-size:12px;font-weight:700;padding:6px 13px;border-radius:8px;border:1px solid var(--divider-color,#bbb);background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#15262e);cursor:pointer}
+    .auto-confirm-actions button{font:inherit;font-size:calc(var(--fs)*0.7);font-weight:700;padding:6px 13px;border-radius:8px;border:1px solid var(--divider-color,#bbb);background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#15262e);cursor:pointer}
     .auto-confirm-actions .confirm-off{background:var(--causal-red);border-color:var(--causal-red);color:#fff}
     .auto-confirm-actions button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
     .pos{display:flex;gap:15px;align-items:center;margin:0 0 12px}
@@ -60,18 +60,18 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .glyph.unknown .fabric{opacity:.32}
     .pos-txt{min-width:0}
     .pos-txt .big-row{display:flex;align-items:baseline;gap:7px}
-    .pos-txt .big{font-size:26px;font-weight:800;line-height:1.05}
-    .conf{font-size:9.5px;font-weight:700;padding:1.5px 7px;border-radius:999px;white-space:nowrap}
+    .pos-txt .big{font-size:calc(var(--fs)*1.4);font-weight:800;line-height:1.05}
+    .conf{font-size:calc(var(--fs)*0.6);font-weight:700;padding:1.5px 7px;border-radius:999px;white-space:nowrap}
     .conf.calibrated{background:color-mix(in srgb,var(--causal-green) 14%,transparent);color:var(--causal-green)}
     .conf.estimated{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .conf.unknown{background:color-mix(in srgb,var(--causal-red) 12%,transparent);color:var(--causal-red)}
-    .pos-txt .sub{font-size:11.5px;color:var(--secondary-text-color,#51636c);margin-top:3px;line-height:1.5}
+    .pos-txt .sub{font-size:calc(var(--fs)*0.65);color:var(--secondary-text-color,#51636c);margin-top:3px;line-height:1.5}
     .g-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:7px}
-    .g-cap{font-size:11px;color:var(--secondary-text-color,#51636c)}
-    .g-val{font-size:24px;font-weight:800;line-height:1}
-    .g-val small{font-size:12px;font-weight:600;color:var(--secondary-text-color,#51636c);margin-left:2px}
+    .g-cap{font-size:calc(var(--fs)*0.68);color:var(--secondary-text-color,#51636c)}
+    .g-val{font-size:calc(var(--fs)*1.35);font-weight:800;line-height:1}
+    .g-val small{font-size:calc(var(--fs)*0.7);font-weight:600;color:var(--secondary-text-color,#51636c);margin-left:2px}
     .g-head .status{margin-left:auto}
-    .status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 11px;border-radius:999px}
+    .status{display:inline-flex;align-items:center;gap:6px;font-size:calc(var(--fs)*0.7);font-weight:700;padding:3px 11px;border-radius:999px}
     .status .d{width:8px;height:8px;border-radius:50%;background:currentColor}
     .status.green{background:color-mix(in srgb,var(--causal-green) 13%,transparent);color:var(--causal-green)}
     .status.amber{background:color-mix(in srgb,var(--causal-amber) 15%,transparent);color:var(--causal-amber)}
@@ -79,7 +79,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .status.unknown{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .gauge-wrap{position:relative;height:62px;margin:2px 0 6px}
     .gauge{position:absolute;left:0;right:0;top:28px;height:12px;border-radius:6px;box-shadow:inset 0 1px 2px rgba(20,40,50,.18);background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent)}
-    .gchip{position:absolute;top:1px;transform:translateX(-50%);font-size:9.5px;font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(20,40,50,.18);pointer-events:none;z-index:4;border:1px solid var(--divider-color,rgba(20,40,50,.1))}
+    .gchip{position:absolute;top:1px;transform:translateX(-50%);font-size:calc(var(--fs)*0.6);font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(20,40,50,.18);pointer-events:none;z-index:4;border:1px solid var(--divider-color,rgba(20,40,50,.1))}
     .gchip.o{color:var(--causal-green)} .gchip.c{color:var(--causal-red)}
     .gchip.flash{color:#fff}
     .gchip.o.flash{background:var(--causal-green);border-color:var(--causal-green)}
@@ -92,26 +92,26 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .grip::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:2px;height:12px;border-radius:1px;background:rgba(255,255,255,.85)}
     .grip[aria-disabled=true]{cursor:default;opacity:.72}
     .needle{position:absolute;top:16px;width:2px;height:24px;margin-left:-1px;background:var(--primary-text-color,#15262e);border-radius:2px;box-shadow:0 0 0 1px var(--card-background-color,#fff);z-index:5;pointer-events:none}
-    .needle::after{content:"目前";position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:8px;font-weight:700;color:var(--card-background-color,#fff);background:var(--primary-text-color,#15262e);border-radius:3px;padding:0 4px;white-space:nowrap;line-height:1.6}
-    .g-edge{position:absolute;top:45px;left:0;font-size:9px;color:var(--secondary-text-color,#51636c)}
+    .needle::after{content:"目前";position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:calc(var(--fs)*0.52);font-weight:700;color:var(--card-background-color,#fff);background:var(--primary-text-color,#15262e);border-radius:3px;padding:0 4px;white-space:nowrap;line-height:1.6}
+    .g-edge{position:absolute;top:45px;left:0;font-size:calc(var(--fs)*0.58);color:var(--secondary-text-color,#51636c)}
     .g-edge.max{left:auto;right:0}
     .la{background:color-mix(in srgb,var(--primary-color,#0a6ed1) 5%,transparent);border:1px solid color-mix(in srgb,var(--primary-color,#0a6ed1) 15%,transparent);border-left:3px solid var(--primary-color,#0a6ed1);border-radius:9px;padding:7px 11px}
     .la-top{display:flex;align-items:baseline;gap:8px;margin-bottom:5px}
-    .la-lbl{font-size:10.5px;color:var(--secondary-text-color,#51636c);font-weight:700}
-    .la-time{margin-left:auto;font-size:10.5px;color:var(--secondary-text-color,#51636c)}
-    .la-cause{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}
+    .la-lbl{font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c);font-weight:700}
+    .la-time{margin-left:auto;font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c)}
+    .la-cause{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:calc(var(--fs)*0.7)}
     .la-reason{display:flex;align-items:center;gap:5px}
     .la-sun{width:14px;height:14px;flex:0 0 14px;color:var(--causal-amber)}
     .la-arw{color:var(--secondary-text-color,#7d93a6);font-weight:700}
-    .la .pill{font-size:10.5px;font-weight:700;padding:2.5px 9px;border-radius:999px}
+    .la .pill{font-size:calc(var(--fs)*0.62);font-weight:700;padding:2.5px 9px;border-radius:999px}
     .la .pill.done{background:color-mix(in srgb,var(--causal-green) 14%,transparent);color:var(--causal-green)}
     details{margin-top:9px;border-top:1px solid var(--divider-color,rgba(20,40,50,.1));padding-top:7px}
-    summary{cursor:pointer;font-size:11px;color:var(--secondary-text-color,#51636c);list-style:none}
+    summary{cursor:pointer;font-size:calc(var(--fs)*0.66);color:var(--secondary-text-color,#51636c);list-style:none}
     summary::-webkit-details-marker{display:none}
     summary::before{content:"▸ ";color:var(--primary-color,#0a6ed1)}
-    .more{font-size:10.5px;color:var(--secondary-text-color,#51636c);line-height:1.6;margin-top:6px}
+    .more{font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c);line-height:1.6;margin-top:6px}
     .more b{color:var(--primary-text-color,#15262e)}
-    .empty{padding:8px 2px;color:var(--secondary-text-color,#51636c);font-size:12px;line-height:1.6}
+    .empty{padding:8px 2px;color:var(--secondary-text-color,#51636c);font-size:calc(var(--fs)*0.7);line-height:1.6}
   `;
 
   constructor() {
