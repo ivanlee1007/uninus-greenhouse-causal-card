@@ -69,3 +69,13 @@ test('header 自動 pill toggles the automation entity, with confirmation before
     assert.match(text, new RegExp(escapeRe(marker)));
   }
 });
+
+test('card and editor support the light/dark/auto background theme option', async () => {
+  const card = await source('src/card.js');
+  const editor = await source('src/editor.js');
+  for (const marker of ['theme-light', 'theme-dark', 'theme-auto']) {
+    assert.match(card, new RegExp(escapeRe(marker)));
+  }
+  assert.match(editor, /THEME_OPTIONS/);
+  assert.match(editor, /data-property="theme"/);
+});

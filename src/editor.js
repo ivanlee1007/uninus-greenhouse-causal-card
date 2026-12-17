@@ -1,4 +1,4 @@
-import { DEVICE_TYPES, applyEditorChange, configForSave, normalizeConfig } from './model.js';
+import { DEVICE_TYPES, THEME_OPTIONS, applyEditorChange, configForSave, normalizeConfig } from './model.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const DEVICE_LABELS = { shade: '遮蔭（shade）' };
@@ -84,6 +84,7 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
       <section class="section"><h3>內容</h3><div class="grid">
         ${this._text('title', '標題', c.title, true)}
         <div class="field"><label>裝置型別</label><select data-property="device_type">${DEVICE_TYPES.map((type) => `<option value="${type}" ${type === c.device_type ? 'selected' : ''}>${escapeHtml(DEVICE_LABELS[type] || type)}</option>`).join('')}</select></div>
+        <div class="field"><label>背景主題</label><select data-property="theme">${THEME_OPTIONS.map((option) => `<option value="${option.value}" ${option.value === c.theme ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}</select></div>
       </div></section>
 
       <section class="section"><h3>資料來源</h3>

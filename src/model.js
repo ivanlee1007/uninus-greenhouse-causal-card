@@ -7,9 +7,17 @@
 
 export const DEVICE_TYPES = Object.freeze(['shade']);
 
+export const THEME_OPTIONS = Object.freeze([
+  { value: 'auto', label: '自動跟隨 HA 主題' },
+  { value: 'light', label: '亮色' },
+  { value: 'dark', label: '暗色' },
+]);
+const THEME_VALUES = new Set(THEME_OPTIONS.map((option) => option.value));
+
 export const DEFAULT_CONFIG = Object.freeze({
   type: 'custom:uninus-greenhouse-causal-card',
   title: '',
+  theme: 'auto',
   device_type: 'shade',
   cover: '',
   light_sensor: '',
@@ -58,6 +66,7 @@ export function normalizeConfig(input) {
   return {
     type: DEFAULT_CONFIG.type,
     title: str(value.title),
+    theme: THEME_VALUES.has(value.theme) ? value.theme : 'auto',
     device_type: DEVICE_TYPES.includes(value.device_type) ? value.device_type : 'shade',
     cover: str(value.cover),
     light_sensor: str(value.light_sensor),

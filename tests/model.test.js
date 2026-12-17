@@ -39,6 +39,13 @@ test('normalizeConfig handles garbage input', () => {
   assert.equal(c.unit, 'lx');
 });
 
+test('normalizeConfig: theme defaults to auto and validates', () => {
+  assert.equal(normalizeConfig({}).theme, 'auto');
+  assert.equal(normalizeConfig({ theme: 'dark' }).theme, 'dark');
+  assert.equal(normalizeConfig({ theme: 'light' }).theme, 'light');
+  assert.equal(normalizeConfig({ theme: 'neon' }).theme, 'auto');
+});
+
 test('configForSave round-trips through normalizeConfig', () => {
   const saved = configForSave({ cover: 'cover.x', title: 'T' });
   assert.equal(saved.cover, 'cover.x');
