@@ -113,3 +113,17 @@ test('threshold drag asks for confirmation before writing (guards against mis-dr
     assert.match(text, new RegExp(escapeRe(marker)));
   }
 });
+
+test('card renders a per-cover list for multiple covers and an aggregate causal result', async () => {
+  const text = await source('src/card.js');
+  for (const marker of ['_renderCoverList', '_renderSingleCover', '遮蔭狀態', 'state.covers', '套用全部']) {
+    assert.match(text, new RegExp(escapeRe(marker)));
+  }
+});
+
+test('editor supports a multi-cover list (add/remove rows of cover entity pickers)', async () => {
+  const text = await source('src/editor.js');
+  for (const marker of ['_coverField', '_coverPicker', 'add-cover', 'remove-cover', 'data-cover-index', 'covers']) {
+    assert.match(text, new RegExp(escapeRe(marker)));
+  }
+});

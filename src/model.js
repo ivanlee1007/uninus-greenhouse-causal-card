@@ -20,6 +20,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   theme: 'auto',
   device_type: 'shade',
   cover: '',
+  covers: [],
   light_sensor: '',
   automation: '',
   threshold_open: '',
@@ -61,6 +62,21 @@ function firstFinite(...values) {
   return null;
 }
 
+// Effective cover list. When a `covers` array is present it is the source of truth
+// (empty strings are kept as editor placeholders; the resolver filters them out).
+// Legacy configs without a `covers` key fall back to the single `cover`.
+function normalizeCoverList(covers, cover) {
+  if (!Array.isArray(covers)) return isValidEntity(cover) ? [String(cover).trim()] : [];
+  const seen = new Set();
+  const list = [];
+  for (const raw of covers) {
+    const s = String(raw ?? '').trim();
+    if (s === '') { list.push(s); continue; }
+    if (isValidEntity(s) && !seen.has(s)) { seen.add(s); list.push(s); }
+  }
+  return list;
+}
+
 export function normalizeConfig(input) {
   const value = input && typeof input === 'object' ? input : {};
   const scaleMax = Number(value.scale_max);
@@ -70,6 +86,7 @@ export function normalizeConfig(input) {
     theme: THEME_VALUES.has(value.theme) ? value.theme : 'auto',
     device_type: DEVICE_TYPES.includes(value.device_type) ? value.device_type : 'shade',
     cover: str(value.cover),
+    covers: normalizeCoverList(value.covers, value.cover),
     light_sensor: str(value.light_sensor),
     automation: str(value.automation),
     threshold_open: str(value.threshold_open),
@@ -104,32 +121,35 @@ export function applyEditorChange(config, change) {
 //   position_confidence = calibrated | estimated | unknown
 export function resolveShadeState(states, config) {
   const data = states || {};
-  const cover = data[config.cover];
+  const entities = (Array.isArray(config.covers) && config.covers.length
+    ? config.covers
+    : (config.cover ? [config.cover] : [])).filter(isValidEntity);
+  const covers = entities.map((entity) => {
+    const cover = data[entity];
+    const attrs = (cover && cover.attributes) || {};
+    let coverage = firstFinite(attrs.coverage_position);
+    const openness = firstFinite(attrs.current_position);
+    if (coverage === null && openness !== null) coverage = 100 - openness;
+    const confidence = CONFIDENCE_LEVELS.has(attrs.position_confidence)
+      ? attrs.position_confidence
+      : cover
+        ? 'estimated'
+        : 'unknown';
+    const moving = cover?.state === 'opening' || cover?.state === 'closing';
+    const rawName = attrs.friendly_name;
+    const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : entity;
+    return { entity, name, coverage, openness, confidence, moving, state: cover?.state ?? null };
+  });
   const light = data[config.light_sensor];
   const openTh = data[config.threshold_open];
   const closeTh = data[config.threshold_close];
   const automation = data[config.automation];
-  const attrs = (cover && cover.attributes) || {};
-
-  let coverage = firstFinite(attrs.coverage_position);
-  const openness = firstFinite(attrs.current_position);
-  if (coverage === null && openness !== null) coverage = 100 - openness;
-
-  const confidence = CONFIDENCE_LEVELS.has(attrs.position_confidence)
-    ? attrs.position_confidence
-    : cover
-      ? 'estimated'
-      : 'unknown';
-  const moving = cover?.state === 'opening' || cover?.state === 'closing';
 
   return {
     deviceType: 'shade',
-    hasCover: Boolean(cover),
-    coverState: cover?.state ?? null,
-    coverage,
-    openness,
-    confidence,
-    moving,
+    covers,
+    hasCover: covers.length > 0,
+    moving: covers.some((c) => c.moving),
     lux: firstFinite(light?.state),
     lightName: typeof light?.attributes?.friendly_name === 'string' ? light.attributes.friendly_name : null,
     openTh: firstFinite(openTh?.state),
@@ -202,6 +222,26 @@ export function formatTriggered(iso, now) {
 // v1: shade is single-driver (light), so the reason is faithfully derived from
 // the current light position vs thresholds. Multi-driver devices (rollup:
 // rain/wind/temp) would need per-event provenance — that is a later phase.
+export function aggregateResult(covers) {
+  const list = covers || [];
+  if (list.length === 0) return '—';
+  if (list.length === 1) return positionLabel(list[0].coverage).big;
+  let open = 0, half = 0, closed = 0, unknown = 0;
+  for (const c of list) {
+    const cov = c.coverage;
+    if (!Number.isFinite(cov)) { unknown += 1; continue; }
+    if (cov <= 10) open += 1;
+    else if (cov >= 90) closed += 1;
+    else half += 1;
+  }
+  const parts = [];
+  if (open) parts.push(`${open} 全開`);
+  if (half) parts.push(`${half} 半開`);
+  if (closed) parts.push(`${closed} 全關`);
+  if (unknown) parts.push(`${unknown} 未知`);
+  return `${list.length} 遮蔭：${parts.join(' · ')}`;
+}
+
 export function resolveCausalChain(state, now) {
   const zone = zoneFor(state.lux, state.openTh, state.closeTh);
   const reason = {
@@ -210,7 +250,7 @@ export function resolveCausalChain(state, now) {
     red: '光照高於關閉門檻',
     unknown: '光照或門檻資料不完整',
   }[zone];
-  const pos = positionLabel(state.coverage);
+  const result = aggregateResult(state.covers);
   const triggered = formatTriggered(state.lastTriggered, now);
-  return { zone, reason, result: pos.big, time: triggered.time, ago: triggered.ago, derived: true };
+  return { zone, reason, result, time: triggered.time, ago: triggered.ago, derived: true };
 }

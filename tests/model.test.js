@@ -14,6 +14,7 @@ import {
   formatLux,
   formatTriggered,
   resolveCausalChain,
+  aggregateResult,
   isValidEntity,
 } from '../src/model.js';
 
@@ -107,9 +108,10 @@ test('resolveShadeState reads cover / light / thresholds / automation', () => {
   };
   const config = normalizeConfig({ cover: 'cover.wai_zhe_yin', light_sensor: 'sensor.light', threshold_open: 'input_number.open_th', threshold_close: 'input_number.close_th', automation: 'automation.outer_shade' });
   const s = resolveShadeState(states, config);
-  assert.equal(s.coverage, 50);
-  assert.equal(s.openness, 50);
-  assert.equal(s.confidence, 'estimated');
+  assert.equal(s.covers.length, 1);
+  assert.equal(s.covers[0].coverage, 50);
+  assert.equal(s.covers[0].openness, 50);
+  assert.equal(s.covers[0].confidence, 'estimated');
   assert.equal(s.moving, false);
   assert.equal(s.lux, 12000);
   assert.equal(s.openTh, 8000);
@@ -130,20 +132,20 @@ test('resolveShadeState: automation off and missing', () => {
 
 test('resolveShadeState: coverage falls back to 100 - current_position', () => {
   const s = resolveShadeState({ 'cover.x': { state: 'closed', attributes: { current_position: 0 } } }, normalizeConfig({ cover: 'cover.x' }));
-  assert.equal(s.coverage, 100);
+  assert.equal(s.covers[0].coverage, 100);
 });
 
 test('resolveShadeState: moving state + estimated confidence default', () => {
   const s = resolveShadeState({ 'cover.x': { state: 'closing', attributes: {} } }, normalizeConfig({ cover: 'cover.x' }));
   assert.equal(s.moving, true);
-  assert.equal(s.confidence, 'estimated');
+  assert.equal(s.covers[0].confidence, 'estimated');
 });
 
-test('resolveShadeState: missing cover yields unknown', () => {
+test('resolveShadeState: configured-but-missing cover yields unknown', () => {
   const s = resolveShadeState({}, normalizeConfig({ cover: 'cover.missing' }));
-  assert.equal(s.hasCover, false);
-  assert.equal(s.coverage, null);
-  assert.equal(s.confidence, 'unknown');
+  assert.equal(s.hasCover, true);              // a cover IS configured
+  assert.equal(s.covers[0].coverage, null);    // but the entity is absent -> unknown
+  assert.equal(s.covers[0].confidence, 'unknown');
 });
 
 test('resolveDeviceState dispatches by device_type', () => {
@@ -181,11 +183,58 @@ test('formatTriggered renders HH:MM + relative ago', () => {
 });
 
 test('resolveCausalChain derives reason from zone + result from position', () => {
-  const state = { lux: 12000, openTh: 8000, closeTh: 18000, coverage: 50, lastTriggered: '2026-12-17T14:20:00' };
+  const state = { lux: 12000, openTh: 8000, closeTh: 18000, covers: [{ coverage: 50 }], lastTriggered: '2026-12-17T14:20:00' };
   const chain = resolveCausalChain(state, new Date('2026-12-17T16:20:00'));
   assert.equal(chain.zone, 'amber');
   assert.equal(chain.reason, '光照在遲滯區 · 維持');
   assert.equal(chain.result, '半開');
   assert.equal(chain.time, '14:20');
   assert.equal(chain.derived, true);
+});
+
+test('resolveShadeState resolves multiple covers independently', () => {
+  const states = {
+    'cover.north': { state: 'open', attributes: { coverage_position: 50, position_confidence: 'estimated', friendly_name: '北區遮蔭' } },
+    'cover.south': { state: 'open', attributes: { coverage_position: 0, position_confidence: 'calibrated', friendly_name: '南區遮蔭' } },
+    'cover.west': { state: 'closing', attributes: { coverage_position: 60 } },
+  };
+  const s = resolveShadeState(states, normalizeConfig({ covers: ['cover.north', 'cover.south', 'cover.west'] }));
+  assert.equal(s.covers.length, 3);
+  assert.equal(s.covers[0].name, '北區遮蔭');
+  assert.equal(s.covers[0].coverage, 50);
+  assert.equal(s.covers[1].name, '南區遮蔭');
+  assert.equal(s.covers[1].confidence, 'calibrated');
+  assert.equal(s.covers[2].name, 'cover.west');  // no friendly_name -> entity id
+  assert.equal(s.covers[2].moving, true);
+  assert.equal(s.moving, true);                   // any cover moving
+});
+
+test('normalizeConfig: covers list dedupes + falls back to legacy cover', () => {
+  assert.deepEqual(normalizeConfig({ covers: ['cover.a', 'cover.a', 'cover.b', 'bad'] }).covers, ['cover.a', 'cover.b']);
+  assert.deepEqual(normalizeConfig({ cover: 'cover.x' }).covers, ['cover.x']);
+  assert.deepEqual(normalizeConfig({}).covers, []);
+  assert.deepEqual(normalizeConfig({ covers: [], cover: 'cover.x' }).covers, []);  // explicit empty covers wins over legacy
+});
+
+test('resolver skips empty cover placeholders (editor in-progress rows)', () => {
+  const s = resolveShadeState(
+    { 'cover.a': { state: 'open', attributes: { coverage_position: 50 } } },
+    normalizeConfig({ covers: ['cover.a', ''] }),
+  );
+  assert.equal(s.covers.length, 1);
+  assert.equal(s.covers[0].entity, 'cover.a');
+});
+
+test('aggregateResult: single cover uses position label, multiple aggregate', () => {
+  assert.equal(aggregateResult([{ coverage: 50 }]), '半開');
+  assert.equal(aggregateResult([{ coverage: 0 }]), '全開');
+  assert.equal(aggregateResult([]), '—');
+  assert.equal(aggregateResult([{ coverage: 50 }, { coverage: 0 }, { coverage: 60 }]), '3 遮蔭：1 全開 · 2 半開');
+  assert.equal(aggregateResult([{ coverage: 95 }, { coverage: 5 }, { coverage: null }]), '3 遮蔭：1 全開 · 1 全關 · 1 未知');
+});
+
+test('resolveCausalChain aggregates result for multiple covers', () => {
+  const state = { lux: 12000, openTh: 8000, closeTh: 18000, covers: [{ coverage: 0 }, { coverage: 50 }], lastTriggered: null };
+  const chain = resolveCausalChain(state, new Date('2026-12-17T16:20:00'));
+  assert.equal(chain.result, '2 遮蔭：1 全開 · 1 半開');
 });

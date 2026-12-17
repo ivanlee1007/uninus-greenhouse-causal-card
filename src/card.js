@@ -47,6 +47,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .auto-confirm-dialog{position:relative;z-index:1;width:min(280px,86%);padding:14px;border-radius:12px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);box-shadow:0 10px 34px rgba(0,0,0,.32);font-size:calc(var(--fs)*0.7)}
     .auto-confirm-dialog h3{margin:0 0 6px;font-size:calc(var(--fs)*0.85)}
     .auto-confirm-dialog p{margin:0 0 12px;color:var(--secondary-text-color,#51636c);line-height:1.55}
+    .auto-confirm-dialog .scope{margin:0 0 12px;font-size:calc(var(--fs)*0.7);font-weight:700;color:var(--causal-amber);background:color-mix(in srgb,var(--causal-amber) 12%,transparent);border-radius:7px;padding:5px 8px}
     .auto-confirm-actions{display:flex;gap:8px;justify-content:flex-end}
     .auto-confirm-actions button{font:inherit;font-size:calc(var(--fs)*0.7);font-weight:700;padding:6px 13px;border-radius:8px;border:1px solid var(--divider-color,#bbb);background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#15262e);cursor:pointer}
     .auto-confirm-actions .confirm-off{background:var(--causal-red);border-color:var(--causal-red);color:#fff}
@@ -67,6 +68,17 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .conf.estimated{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .conf.unknown{background:color-mix(in srgb,var(--causal-red) 12%,transparent);color:var(--causal-red)}
     .pos-txt .sub{font-size:calc(var(--fs)*0.65);color:var(--secondary-text-color,#51636c);margin-top:3px;line-height:1.5}
+    .sec-lbl{font-size:calc(var(--fs)*0.68);font-weight:700;color:var(--secondary-text-color,#51636c);margin:0 0 6px;letter-spacing:.3px}
+    .covers{display:flex;flex-direction:column;gap:2px;margin:0 0 13px}
+    .cov{display:flex;align-items:center;gap:11px;padding:7px 4px;border-radius:9px}
+    .cov + .cov{border-top:1px solid var(--divider-color,rgba(20,40,50,.1))}
+    .cov .glyph{width:calc(var(--fs)*1.35);height:calc(var(--fs)*1.8);flex:0 0 calc(var(--fs)*1.35)}
+    .cov .glyph .roller{height:calc(var(--fs)*0.22)}
+    .cov .glyph .stage{top:calc(var(--fs)*0.22)}
+    .cov-txt{min-width:0;flex:1}
+    .cov-name{font-size:calc(var(--fs)*0.85);font-weight:700;line-height:1.2}
+    .cov-pos{font-size:calc(var(--fs)*0.72);color:var(--secondary-text-color,#51636c);margin-top:1px}
+    .cov-pos b{color:var(--primary-text-color,#15262e);font-weight:700}
     .g-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:7px}
     .g-cap{font-size:calc(var(--fs)*0.68);color:var(--secondary-text-color,#51636c)}
     .g-val{font-size:calc(var(--fs)*1.35);font-weight:800;line-height:1}
@@ -182,9 +194,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const config = this._config;
     const state = this._state();
     const title = config.title || (state.hasCover ? '遮蔭' : '遮蔭因果卡');
-    const pos = positionLabel(state.coverage);
     const canDrag = this._canDrag();
-    const missing = !config.cover && !config.light_sensor;
+    const missing = state.covers.length === 0 && !config.light_sensor;
     const themeClass = config.theme === 'dark' ? 'theme-dark' : config.theme === 'light' ? 'theme-light' : 'theme-auto';
 
     // Preserve the details drawer's open state across re-renders: a background
@@ -196,7 +207,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     if (missing) {
       body = `<div class="empty">尚未設定來源 entity。請編輯卡片，選擇遮蔭 Cover 與決策光照 sensor。</div>`;
     } else {
-      body = this._renderBody(state, pos, canDrag);
+      body = this._renderBody(state, canDrag);
     }
 
     this.shadowRoot.innerHTML = `<style>${this.constructor.styles}</style>
@@ -243,25 +254,48 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     return name ? `決策光照 · ${name}` : '決策光照';
   }
 
-  _renderBody(state, pos, canDrag) {
+  _renderBody(state, canDrag) {
     const config = this._config;
-    const conf = config.show_confidence
-      ? `<span class="conf ${state.coverage == null ? 'unknown' : state.confidence}">${confidenceLabel(state.coverage == null ? 'unknown' : state.confidence)}</span>`
-      : '';
+    const covers = state.covers || [];
+    const position = covers.length === 1
+      ? this._renderSingleCover(covers[0], config)
+      : this._renderCoverList(covers, config);
     const gauge = config.show_gauge ? this._renderGauge(state, canDrag) : '';
     const la = config.show_last_action ? this._renderLastAction(state) : '';
     const details = config.show_details ? this._renderDetails(state) : '';
+    return `${position}${gauge}${la}${details}`;
+  }
+
+  // Single cover: the original big-glyph layout (N=1 keeps the pre-multi-cover look).
+  _renderSingleCover(cover, config) {
+    const pos = positionLabel(cover.coverage);
+    const conf = config.show_confidence
+      ? `<span class="conf ${cover.coverage == null ? 'unknown' : cover.confidence}">${confidenceLabel(cover.coverage == null ? 'unknown' : cover.confidence)}</span>`
+      : '';
     return `
       <div class="pos">
-        <div class="glyph ${pos.unknown ? 'unknown' : ''}"><div class="roller"></div><div class="stage"><div class="fabric" data-fabric style="height:${pos.unknown ? 0 : Math.max(0, Math.min(100, state.coverage))}%"></div></div></div>
+        <div class="glyph ${pos.unknown ? 'unknown' : ''}"><div class="roller"></div><div class="stage"><div class="fabric" data-fabric style="height:${pos.unknown ? 0 : Math.max(0, Math.min(100, cover.coverage))}%"></div></div></div>
         <div class="pos-txt">
           <div class="big-row"><span class="big" data-big>${escapeHtml(pos.big)}</span>${conf}</div>
           <div class="sub" data-sub>${escapeHtml(pos.sub)}</div>
         </div>
-      </div>
-      ${gauge}
-      ${la}
-      ${details}`;
+      </div>`;
+  }
+
+  // Multiple covers: one row per cover; the shared light/thresholds render below.
+  _renderCoverList(covers, config) {
+    const rows = covers.map((c) => {
+      const p = positionLabel(c.coverage);
+      const conf = config.show_confidence
+        ? `<span class="conf ${c.coverage == null ? 'unknown' : c.confidence}">${confidenceLabel(c.coverage == null ? 'unknown' : c.confidence)}</span>`
+        : '';
+      return `<div class="cov">
+        <div class="glyph ${p.unknown ? 'unknown' : ''}"><div class="roller"></div><div class="stage"><div class="fabric" style="height:${p.unknown ? 0 : Math.max(0, Math.min(100, c.coverage))}%"></div></div></div>
+        <div class="cov-txt"><div class="cov-name">${escapeHtml(c.name)}</div><div class="cov-pos"><b>${escapeHtml(p.big)}</b> · ${escapeHtml(p.sub)}</div></div>
+        ${conf}
+      </div>`;
+    }).join('');
+    return `<div class="sec-lbl">遮蔭狀態（${covers.length}）</div><div class="covers">${rows}</div>`;
   }
 
   _renderGauge(state, canDrag) {
@@ -494,11 +528,14 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const { which, value, original } = this._confirmTh;
     const label = which === 'o' ? '開啟門檻' : '關閉門檻';
     const unit = escapeHtml(this._config.unit);
+    const n = (this._state().covers || []).length;
+    const scope = n > 1 ? `<div class="scope">⚠ 套用全部 ${n} 個遮蔭（共用門檻）</div>` : '';
     return `<div class="auto-confirm-overlay">
       <div class="auto-confirm-backdrop" data-action="cancel-th"></div>
       <div class="auto-confirm-dialog" role="dialog" aria-modal="true" aria-label="變更門檻確認">
         <h3>變更門檻？</h3>
         <p>確定將【${label}】從 ${formatLux(original)} 調整為 ${formatLux(value)} ${unit}？</p>
+        ${scope}
         <div class="auto-confirm-actions">
           <button type="button" class="confirm-th" data-action="confirm-th">確認變更</button>
           <button type="button" data-action="cancel-th">取消</button>

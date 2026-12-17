@@ -19,6 +19,13 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
     ha-entity-picker{display:block;min-width:0}
     .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
     .switch input{width:18px;height:18px}
+    .cov-list{display:grid;gap:8px}
+    .cov-row{display:flex;gap:8px;align-items:center}
+    .cov-row ha-entity-picker,.cov-row input{flex:1;min-width:0}
+    .icon-btn{flex:0 0 auto;width:34px;height:34px;border-radius:8px;border:1px solid var(--divider-color,#bbb);background:var(--card-background-color,#fff);color:var(--secondary-text-color,#51636c);cursor:pointer;font-size:15px;line-height:1}
+    .icon-btn:hover{border-color:var(--error-color,#d33);color:var(--error-color,#d33)}
+    .add-btn{justify-self:start;margin-top:2px;padding:7px 13px;border-radius:9px;border:1px dashed var(--divider-color,#bbb);background:transparent;color:var(--primary-color,#03a9f4);cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+    .add-btn:hover{border-style:solid;border-color:var(--primary-color,#03a9f4)}
     @media(max-width:560px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
   `;
 
@@ -28,8 +35,10 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
     this._config = normalizeConfig({});
     this._hass = null;
     this._boundChange = (event) => this._handleChange(event);
+    this._boundClick = (event) => this._handleClick(event);
     this.shadowRoot.addEventListener('change', this._boundChange);
     this.shadowRoot.addEventListener('value-changed', this._boundChange);
+    this.shadowRoot.addEventListener('click', this._boundClick);
   }
 
   set hass(value) {
@@ -50,6 +59,15 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
   }
 
   _handleChange(event) {
+    // cover-list row picker -> write covers[index]
+    const row = event.target.closest?.('.cov-row[data-cover-index]');
+    if (row) {
+      if (event.target.localName === 'ha-entity-picker' && event.type !== 'value-changed') return;
+      const covers = [...(this._config.covers || [])];
+      covers[Number(row.dataset.coverIndex)] = event.detail?.value ?? event.target.value ?? '';
+      this._emit({ ...this._config, covers });
+      return;
+    }
     const element = event.target.closest?.('[data-property]') || event.target;
     if (!element?.dataset?.property) return;
     // HA pickers emit native search-blur changes before the value is ready.
@@ -58,6 +76,19 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
     let value = event.detail?.value ?? (valueType === 'boolean' ? element.checked : element.value ?? '');
     if (element.dataset.number === 'true') value = Number(value);
     this._emit(applyEditorChange(this._config, { property: element.dataset.property, value }));
+  }
+
+  _handleClick(event) {
+    const btn = event.target.closest?.('[data-action]');
+    if (!btn) return;
+    const covers = [...(this._config.covers || [])];
+    if (btn.dataset.action === 'add-cover') {
+      covers.push('');
+      this._emit({ ...this._config, covers });
+    } else if (btn.dataset.action === 'remove-cover') {
+      covers.splice(Number(btn.dataset.coverIndex), 1);
+      this._emit({ ...this._config, covers });
+    }
   }
 
   _text(property, label, value, full = false) {
@@ -71,6 +102,29 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
       return `<div class="field"><label>${escapeHtml(label)}</label><input data-property="${property}" value="${escapeHtml(value)}" placeholder="domain.entity"></div>`;
     }
     return `<div class="field"><ha-entity-picker data-property="${property}" data-value="${escapeHtml(value)}" data-label="${escapeHtml(label)}" data-domains="${domainData}" ${allowCustom} show-entity-id></ha-entity-picker></div>`;
+  }
+
+  // Multi-cover editor: one entity-picker row per cover + add/remove. Covers share
+  // the light sensor / thresholds / automation configured below this section.
+  _coverField(covers) {
+    const list = covers || [];
+    const rows = list.map((entity, i) => `
+      <div class="cov-row" data-cover-index="${i}">
+        ${this._coverPicker(entity)}
+        <button type="button" class="icon-btn" data-action="remove-cover" data-cover-index="${i}" title="移除這個遮蔭" aria-label="移除這個遮蔭">✕</button>
+      </div>`).join('');
+    return `<div class="field full">
+      <label>遮蔭 Cover（可多選 — 共用下方光照／門檻／自動化）</label>
+      <div class="cov-list">${rows || '<p class="hint">尚未選擇遮蔭 Cover，點下方按鈕新增。</p>'}</div>
+      <button type="button" class="add-btn" data-action="add-cover">＋ 新增遮蔭</button>
+    </div>`;
+  }
+
+  _coverPicker(entity) {
+    if (!customElements.get('ha-entity-picker')) {
+      return `<input value="${escapeHtml(entity)}" placeholder="cover.entity">`;
+    }
+    return `<ha-entity-picker data-value="${escapeHtml(entity)}" data-label="遮蔭 Cover" data-domains="cover" show-entity-id></ha-entity-picker>`;
   }
 
   _toggle(property, label, checked) {
@@ -90,7 +144,7 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
       <section class="section"><h3>資料來源</h3>
         <p class="hint">每項用 entity picker 選擇（依 domain 過濾），不需要手打 entity id。</p>
         <div class="grid">
-          ${this._entity('cover', '遮蔭 Cover · cover.*', c.cover, ['cover'])}
+          ${this._coverField(c.covers)}
           ${this._entity('light_sensor', '決策光照 · sensor.*', c.light_sensor, ['sensor'])}
           ${this._entity('automation', '自動化 · automation.*', c.automation, ['automation'])}
           ${this._entity('threshold_open', '開啟門檻 · input_number.*', c.threshold_open, ['input_number'])}
