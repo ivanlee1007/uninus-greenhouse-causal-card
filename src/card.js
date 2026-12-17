@@ -224,12 +224,18 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     return auto + motion;
   }
 
+  _lightCaption(state) {
+    const custom = (this._config.light_label || '').trim();
+    const name = custom || (state.lightName || '').trim();
+    return name ? `決策光照 · ${name}` : '決策光照';
+  }
+
   _renderBody(state, pos, canDrag) {
     const config = this._config;
     const conf = config.show_confidence
       ? `<span class="conf ${state.coverage == null ? 'unknown' : state.confidence}">${confidenceLabel(state.coverage == null ? 'unknown' : state.confidence)}</span>`
       : '';
-    const gauge = config.show_gauge ? this._renderGauge(canDrag) : '';
+    const gauge = config.show_gauge ? this._renderGauge(state, canDrag) : '';
     const la = config.show_last_action ? this._renderLastAction(state) : '';
     const details = config.show_details ? this._renderDetails(state) : '';
     return `
@@ -245,14 +251,14 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
       ${details}`;
   }
 
-  _renderGauge(canDrag) {
+  _renderGauge(state, canDrag) {
     const config = this._config;
     const dis = canDrag ? '' : 'aria-disabled="true"';
     const cls = canDrag ? 'draggable' : '';
     const maxLabel = config.scale_max >= 1000 ? `${Math.round(config.scale_max / 1000)}k` : String(config.scale_max);
     return `
       <div class="g-head">
-        <span class="g-cap">決策光照 · 四區平均</span>
+        <span class="g-cap">${escapeHtml(this._lightCaption(state))}</span>
         <span class="g-val" data-gval>—</span>
         <span class="status unknown" data-status><i class="d"></i><span class="status-txt" data-status-txt>載入中</span></span>
       </div>
@@ -286,8 +292,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const config = this._config;
     return `
       <details><summary>規則 · 資料</summary><div class="more">
-        <b>規則</b>：四區平均光照低於開啟門檻持续 → 開；高於關閉門檻持续 → 關（遲滯區內維持）。<br>
-        <b>資料</b>：位置讀自 rollup 整合 cover（current_position／coverage_position），為估算位置、非物理回授；門檻來自 input_number，可在色带上直接拖曳調整。
+        <b>規則</b>：決策光照低於開啟門檻持續 → 開；高於關閉門檻持續 → 關（遲滯區內維持）。<br>
+        <b>資料</b>：位置讀自 rollup 整合 cover（current_position／coverage_position），為估算位置、非物理回授；門檻來自 input_number，可在色帶上直接拖曳調整。
       </div></details>`;
   }
 
@@ -438,7 +444,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const chip = this.shadowRoot.querySelector(which === 'o' ? '[data-chip-o]' : '[data-chip-c]');
     if (!chip) return;
     chip.classList.add('flash');
-    chip.textContent = '✓ 已写入';
+    chip.textContent = '✓ 已寫入';
     clearTimeout(this._flashTimers[which]);
     this._flashTimers[which] = setTimeout(() => { chip.classList.remove('flash'); this._paintGauge(); }, 1200);
   }

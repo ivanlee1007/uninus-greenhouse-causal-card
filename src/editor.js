@@ -99,6 +99,7 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
       </section>
 
       <section class="section"><h3>光照刻度</h3><div class="grid">
+        ${this._text('light_label', '光照名稱（預設用 sensor 名稱，可自訂）', c.light_label, true)}
         <div class="field"><label>刻度最大值（scale_max）</label><input type="number" min="1" step="1" data-number="true" data-property="scale_max" value="${c.scale_max}"></div>
         ${this._text('unit', '單位', c.unit)}
       </div></section>

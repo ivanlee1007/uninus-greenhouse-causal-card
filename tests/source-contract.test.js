@@ -79,3 +79,12 @@ test('card and editor support the light/dark/auto background theme option', asyn
   assert.match(editor, /THEME_OPTIONS/);
   assert.match(editor, /data-property="theme"/);
 });
+
+test('light gauge caption defaults to the sensor name with a user-editable override', async () => {
+  const card = await source('src/card.js');
+  const editor = await source('src/editor.js');
+  assert.match(card, /_lightCaption/);
+  assert.match(card, /light_label/);
+  assert.doesNotMatch(card, /四區平均/);
+  assert.match(editor, /light_label/);
+});

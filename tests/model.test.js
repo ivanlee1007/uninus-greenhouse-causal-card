@@ -46,6 +46,19 @@ test('normalizeConfig: theme defaults to auto and validates', () => {
   assert.equal(normalizeConfig({ theme: 'neon' }).theme, 'auto');
 });
 
+test('normalizeConfig: light_label defaults empty and trims', () => {
+  assert.equal(normalizeConfig({}).light_label, '');
+  assert.equal(normalizeConfig({ light_label: '  自訂光照  ' }).light_label, '自訂光照');
+});
+
+test('resolveShadeState: lightName from sensor friendly_name', () => {
+  const states = { 'sensor.lux': { state: '12000', attributes: { friendly_name: '溫室光照計' } } };
+  const s = resolveShadeState(states, normalizeConfig({ light_sensor: 'sensor.lux' }));
+  assert.equal(s.lightName, '溫室光照計');
+  const none = resolveShadeState({}, normalizeConfig({ light_sensor: 'sensor.lux' }));
+  assert.equal(none.lightName, null);
+});
+
 test('configForSave round-trips through normalizeConfig', () => {
   const saved = configForSave({ cover: 'cover.x', title: 'T' });
   assert.equal(saved.cover, 'cover.x');

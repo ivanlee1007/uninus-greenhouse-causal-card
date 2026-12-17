@@ -26,6 +26,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   threshold_close: '',
   scale_max: 24000,
   unit: 'lx',
+  light_label: '',
   show_gauge: true,
   show_last_action: true,
   show_confidence: true,
@@ -75,6 +76,7 @@ export function normalizeConfig(input) {
     threshold_close: str(value.threshold_close),
     scale_max: Number.isFinite(scaleMax) && scaleMax > 0 ? Math.round(scaleMax) : DEFAULT_CONFIG.scale_max,
     unit: str(value.unit, DEFAULT_CONFIG.unit),
+    light_label: str(value.light_label),
     show_gauge: bool(value.show_gauge, true),
     show_last_action: bool(value.show_last_action, true),
     show_confidence: bool(value.show_confidence, true),
@@ -129,6 +131,7 @@ export function resolveShadeState(states, config) {
     confidence,
     moving,
     lux: firstFinite(light?.state),
+    lightName: typeof light?.attributes?.friendly_name === 'string' ? light.attributes.friendly_name : null,
     openTh: firstFinite(openTh?.state),
     closeTh: firstFinite(closeTh?.state),
     lastTriggered: automation?.attributes?.last_triggered ?? null,
@@ -188,8 +191,8 @@ export function formatTriggered(iso, now) {
   const diffMs = ref.getTime() - date.getTime();
   const min = Math.round(diffMs / 60000);
   let ago = '';
-  if (min >= 0 && min < 1) ago = '剛触发';
-  else if (min >= 1 && min < 60) ago = `${min} 分钟前`;
+  if (min >= 0 && min < 1) ago = '剛觸發';
+  else if (min >= 1 && min < 60) ago = `${min} 分鐘前`;
   else if (min >= 60 && min < 60 * 24) ago = `${Math.round(min / 60)} 小時前`;
   else ago = `${Math.floor(min / (60 * 24))} 天前`;
   return { time: `${hh}:${mm}`, ago };
