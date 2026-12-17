@@ -99,3 +99,10 @@ test('card type scales with container width via one clamp() base, using inline-s
   assert.match(text, /--fs:\s*clamp\(/);
   assert.match(text, /calc\(var\(--fs\)\s*\*/);
 });
+
+test('details drawer open-state is preserved across re-renders (hass updates rebuild the shadow DOM)', async () => {
+  const text = await source('src/card.js');
+  // _render must capture the drawer state before the innerHTML rebuild and restore it after
+  assert.match(text, /querySelector\('details'\)/);
+  assert.match(text, /\.open = true/);
+});

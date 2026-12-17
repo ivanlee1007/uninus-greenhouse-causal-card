@@ -184,6 +184,11 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const missing = !config.cover && !config.light_sensor;
     const themeClass = config.theme === 'dark' ? 'theme-dark' : config.theme === 'light' ? 'theme-light' : 'theme-auto';
 
+    // Preserve the details drawer's open state across re-renders: a background
+    // hass update rebuilds the shadow DOM and would otherwise snap it shut.
+    const prevDetails = this.shadowRoot.querySelector('details');
+    const detailsOpen = prevDetails ? prevDetails.open : false;
+
     let body;
     if (missing) {
       body = `<div class="empty">尚未設定來源 entity。請編輯卡片，選擇遮蔭 Cover 與決策光照 sensor。</div>`;
@@ -205,6 +210,10 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     if (!missing) {
       this._attachInteractions();
       this._paintGauge();
+    }
+    if (detailsOpen) {
+      const d = this.shadowRoot.querySelector('details');
+      if (d) d.open = true;
     }
   }
 
