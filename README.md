@@ -7,6 +7,7 @@ A Lovelace custom card for Home Assistant that shows **the "cause and effect" of
 ## Features (v1: Shade 遮陰)
 
 - **Shade position visualization**: roller + fabric diagram, fabric height = shade deployment; position confidence badge (calibrated / estimated / unknown). Unknown position is shown honestly (`—`), never fabricated.
+- **Multiple covers, one decision**: point the card at several shade covers that share one light sensor / thresholds / automation — it lists each cover's own position + confidence and aggregates the causal result (e.g. `3 遮蔭：1 全開 · 2 半開`). The single `cover` key still works exactly as before.
 - **Decision light gauge**: three-zone light scale (green = supports opening / amber = hysteresis / red = supports closing), needle = current light.
 - **Drag thresholds directly on the gauge**: green grip = open threshold, red grip = close threshold; drag to adjust (writes back to `input_number`), keyboard `←` `→` also works. Enabled only for admins while connected.
 - **Last-action causal chain**: light reason → time → result.
@@ -36,13 +37,30 @@ scale_max: 24000
 unit: lx
 ```
 
+Multiple covers sharing one light sensor / thresholds / automation — use `covers` (a list) instead of `cover`:
+
+```yaml
+type: custom:uninus-greenhouse-causal-card
+title: 外遮蔭
+device_type: shade
+covers:
+  - cover.wai_zhe_yin_north
+  - cover.wai_zhe_yin_south
+  - cover.wai_zhe_yin_west
+light_sensor: sensor.si_qu_guang_zhao_du_ping_jun_zhi
+automation: automation.outer_shade
+threshold_open: input_number.outer_shade_open_th
+threshold_close: input_number.outer_shade_close_th
+```
+
 ## Config reference
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `title` | string | | Card title |
 | `device_type` | string | `shade` | Device type (v1: shade only) |
-| `cover` | entity | | Shade Cover — reads `current_position` / `coverage_position` / `position_confidence` |
+| `cover` | entity | | Shade Cover (single) — reads `current_position` / `coverage_position` / `position_confidence`. Use `covers` for multiple. |
+| `covers` | list\<entity\> | | Multiple shade Covers sharing the `light_sensor` / thresholds / `automation` below. Takes precedence over `cover`; each cover is listed with its own position + confidence and the causal result is aggregated. |
 | `light_sensor` | entity | | Decision light sensor |
 | `automation` | entity | | Automation — reads `last_triggered` |
 | `threshold_open` / `threshold_close` | entity | | `input_number.*` thresholds (draggable on the gauge) |
