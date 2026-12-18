@@ -94,11 +94,14 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .status.unknown{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
     .gauge-wrap{position:relative;height:62px;margin:2px 0 6px;-webkit-user-select:none;user-select:none}
     .gauge{position:absolute;left:0;right:0;top:28px;height:12px;border-radius:6px;box-shadow:inset 0 1px 2px rgba(20,40,50,.18);background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent)}
-    .gchip{position:absolute;top:1px;transform:translateX(-50%);font-size:calc(var(--fs)*0.6);font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(20,40,50,.18);pointer-events:none;z-index:4;border:1px solid var(--divider-color,rgba(20,40,50,.1))}
+    .gchip{position:absolute;top:1px;transform:translateX(-50%);font-size:calc(var(--fs)*0.6);font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(20,40,50,.18);pointer-events:none;z-index:4;border:1px solid var(--divider-color,rgba(20,40,50,.1));transition:transform .18s cubic-bezier(.34,1.5,.64,1),box-shadow .18s}
     .gchip.o{color:var(--causal-green)} .gchip.c{color:var(--causal-red)}
     .gchip.flash{color:#fff}
     .gchip.o.flash{background:var(--causal-green);border-color:var(--causal-green)}
     .gchip.c.flash{background:var(--causal-red);border-color:var(--causal-red)}
+    .gchip.live{transform:translateX(-50%) scale(1.22);font-weight:800}
+    .gchip.o.live{box-shadow:0 3px 12px color-mix(in srgb,var(--causal-green) 45%,transparent)}
+    .gchip.c.live{box-shadow:0 3px 12px color-mix(in srgb,var(--causal-red) 45%,transparent)}
     .grip{position:absolute;top:12px;width:28px;height:44px;margin-left:-14px;z-index:3;touch-action:none;background:transparent;border:0;box-shadow:none}
     .grip::before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:7px;height:32px;border-radius:4px;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(20,40,50,.4)}
     .grip.o::before{background:var(--causal-green)} .grip.c::before{background:var(--causal-red)}
@@ -579,6 +582,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     try { grip.setPointerCapture(event.pointerId); } catch (_) { /* synthetic */ }
     const value = this._valueFromPointer(event, which, gi);
     if (value != null) { ctx.draft[which] = value; this._paintGauge(gi); }
+    const chip = ctx.root.querySelector(which === 'o' ? '[data-chip-o]' : '[data-chip-c]');
+    if (chip) chip.classList.add('live');
   }
 
   _onPointerMove(event, which, gi = null) {
@@ -591,6 +596,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     if (!this._dragging || this._dragging.which !== which || this._dragging.gi !== gi) return;
     this._dragging = null;
     try { grip.releasePointerCapture(event.pointerId); } catch (_) { /* synthetic */ }
+    const chip = this._groupCtx(gi).root.querySelector(which === 'o' ? '[data-chip-o]' : '[data-chip-c]');
+    if (chip) chip.classList.remove('live');
     const value = this._groupCtx(gi).draft[which];
     const original = this._dragOriginal;
     this._dragOriginal = null;
