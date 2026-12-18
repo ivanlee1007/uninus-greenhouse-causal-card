@@ -17,6 +17,7 @@ import {
   aggregateResult,
   isValidEntity,
   renderRulesTemplate,
+  effectiveGroups,
 } from '../src/model.js';
 
 test('DEVICE_TYPES ships shade in v1', () => {
@@ -283,4 +284,67 @@ test('resolveCausalChain aggregates result for multiple covers', () => {
   const state = { lux: 12000, openTh: 8000, closeTh: 18000, covers: [{ coverage: 0 }, { coverage: 50 }], lastTriggered: null };
   const chain = resolveCausalChain(state, new Date('2026-12-17T16:20:00'));
   assert.equal(chain.result, '2 遮蔭：1 全開 · 1 半開');
+});
+
+test('effectiveGroups: no groups -> single implicit group from flat covers + global inputs', () => {
+  const c = normalizeConfig({
+    covers: ['cover.north', 'cover.south'],
+    light_sensor: 'sensor.lux',
+    threshold_open: 'input_number.open_th',
+    threshold_close: 'input_number.close_th',
+    automation: 'automation.x',
+  });
+  const gs = effectiveGroups(c);
+  assert.equal(gs.length, 1);
+  assert.equal(gs[0].name, '');
+  assert.deepEqual(gs[0].covers, ['cover.north', 'cover.south']);
+  assert.equal(gs[0].light_sensor, 'sensor.lux');
+  assert.equal(gs[0].threshold_open, 'input_number.open_th');
+  assert.equal(gs[0].threshold_close, 'input_number.close_th');
+  assert.equal(gs[0].automation, 'automation.x');
+});
+
+test('effectiveGroups: per-group overrides win, empty fields inherit global', () => {
+  const c = normalizeConfig({
+    light_sensor: 'sensor.global',
+    threshold_open: 'input_number.global_open',
+    threshold_close: 'input_number.global_close',
+    automation: 'automation.global',
+    groups: [
+      { name: '北區', covers: ['cover.north'], light_sensor: 'sensor.north', automation: 'automation.north' },
+      { name: '南區', covers: ['cover.south'], threshold_open: 'input_number.south_open', threshold_close: 'input_number.south_close' },
+    ],
+  });
+  const gs = effectiveGroups(c);
+  assert.equal(gs.length, 2);
+  // 北區：overrides light + automation, inherits thresholds
+  assert.equal(gs[0].name, '北區');
+  assert.deepEqual(gs[0].covers, ['cover.north']);
+  assert.equal(gs[0].light_sensor, 'sensor.north');
+  assert.equal(gs[0].automation, 'automation.north');
+  assert.equal(gs[0].threshold_open, 'input_number.global_open');   // inherited
+  assert.equal(gs[0].threshold_close, 'input_number.global_close'); // inherited
+  // 南區：overrides thresholds, inherits light + automation
+  assert.equal(gs[1].name, '南區');
+  assert.equal(gs[1].light_sensor, 'sensor.global');                 // inherited
+  assert.equal(gs[1].automation, 'automation.global');               // inherited
+  assert.equal(gs[1].threshold_open, 'input_number.south_open');
+  assert.equal(gs[1].threshold_close, 'input_number.south_close');
+});
+
+test('effectiveGroups: legacy single cover -> one implicit group', () => {
+  const c = normalizeConfig({ cover: 'cover.wai_zhe_yin', light_sensor: 'sensor.lux' });
+  const gs = effectiveGroups(c);
+  assert.equal(gs.length, 1);
+  assert.deepEqual(gs[0].covers, ['cover.wai_zhe_yin']);
+  assert.equal(gs[0].light_sensor, 'sensor.lux');
+});
+
+test('effectiveGroups: group covers dedupe + drop invalid like flat covers', () => {
+  const c = normalizeConfig({
+    groups: [{ name: 'A', covers: ['cover.a', 'cover.a', 'bad'] }],
+  });
+  const gs = effectiveGroups(c);
+  assert.equal(gs.length, 1);
+  assert.deepEqual(gs[0].covers, ['cover.a']);
 });

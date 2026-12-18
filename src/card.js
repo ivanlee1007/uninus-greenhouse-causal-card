@@ -2,6 +2,7 @@ import {
   GRID_OPTIONS,
   normalizeConfig,
   resolveDeviceState,
+  effectiveGroups,
   zoneFor,
   positionLabel,
   confidenceLabel,
@@ -126,6 +127,11 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .more{font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c);line-height:1.6;margin-top:6px;white-space:pre-line}
     .more b{color:var(--primary-text-color,#15262e)}
     .empty{padding:8px 2px;color:var(--secondary-text-color,#51636c);font-size:calc(var(--fs)*0.7);line-height:1.6}
+    .group-sec{padding:11px 0 7px;border-top:1px solid var(--divider-color,rgba(20,40,50,.1))}
+    .group-sec.first{border-top:0;padding-top:2px}
+    .grp-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+    .grp-name{font-size:calc(var(--fs)*0.82);font-weight:800}
+    .grp-pills{margin-left:auto;display:flex;gap:6px}
   `;
 
   constructor() {
@@ -193,6 +199,10 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
   _render() {
     if (!this.shadowRoot) return;
     const config = this._config;
+    // Multi-group (control groups): render per-group sections. The single-group
+    // path below is untouched, so legacy configs and single-zone cards render
+    // exactly as before.
+    if (effectiveGroups(config).length > 1) { this._renderMulti(config); return; }
     const state = this._state();
     const title = config.title || (state.hasCover ? '遮蔭' : '遮蔭因果卡');
     const canDrag = this._canDrag();
@@ -284,8 +294,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
   }
 
   // Multiple covers: one row per cover; the shared light/thresholds render below.
-  _renderCoverList(covers, config) {
-    const rows = covers.map((c) => {
+  _renderCoverRows(covers, config) {
+    return covers.map((c) => {
       const p = positionLabel(c.coverage);
       const conf = config.show_confidence
         ? `<span class="conf ${c.coverage == null ? 'unknown' : c.confidence}">${confidenceLabel(c.coverage == null ? 'unknown' : c.confidence)}</span>`
@@ -296,7 +306,10 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
         ${conf}
       </div>`;
     }).join('');
-    return `<div class="sec-lbl">遮蔭狀態（${covers.length}）</div><div class="covers">${rows}</div>`;
+  }
+
+  _renderCoverList(covers, config) {
+    return `<div class="sec-lbl">遮蔭狀態（${covers.length}）</div><div class="covers">${this._renderCoverRows(covers, config)}</div>`;
   }
 
   _renderGauge(state, canDrag) {
@@ -343,6 +356,98 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const size = config.rules_font_size > 0 ? ` style="font-size:${config.rules_font_size}px"` : '';
     return `
       <details><summary>規則</summary><div class="more"${size}>${escapeHtml(rules)}</div></details>`;
+  }
+
+  // ---- multi-group (control groups) ----
+  // Each group is a complete control loop (light + thresholds + automation + its
+  // covers), rendered as a stacked section. The single-group path is untouched, so
+  // legacy configs render exactly as before. Per-group threshold dragging is not
+  // wired yet (multi-group gauges are display-only); thresholds are edited via the
+  // editor / YAML.
+  _groupStates() {
+    const groups = effectiveGroups(this._config);
+    const states = this._hass && this._hass.states;
+    return groups.map((group) => ({ group, state: resolveDeviceState(this._config.device_type, states, group) }));
+  }
+
+  _renderMulti(config) {
+    if (!this.shadowRoot) return;
+    const themeClass = config.theme === 'dark' ? 'theme-dark' : config.theme === 'light' ? 'theme-light' : 'theme-auto';
+    const gss = this._groupStates();
+    const title = config.title || '遮蔭';
+    const totalCovers = gss.reduce((n, g) => n + g.state.covers.length, 0);
+    const prevDetails = this.shadowRoot.querySelector('details');
+    const detailsOpen = prevDetails ? prevDetails.open : false;
+    const sections = gss.map((gs, i) => this._renderGroupSection(i, gs, config)).join('');
+    const details = config.show_details ? this._renderDetails(gss[0].state) : '';
+    this.shadowRoot.innerHTML = `<style>${this.constructor.styles}</style>
+      <div class="causal-card ${themeClass}" part="card">
+        <div class="hdr">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="3" rx="1"/><path d="M6 6.5v8.5h12V6.5"/><path d="M6 9.5h12M6 12.5h12"/><path d="M12 15v3.4"/><circle cx="12" cy="19.6" r="1.1"/></svg>
+          <span class="title">${escapeHtml(title)}</span>
+          <span class="pills"><span class="hp idle">${gss.length} 光源 · ${totalCovers} 遮蔭</span></span>
+        </div>
+        ${sections}
+        ${details}
+        ${this._confirmAutoOff ? this._renderAutoOffConfirm() : ''}
+      </div>`;
+    if (detailsOpen) { const d = this.shadowRoot.querySelector('details'); if (d) d.open = true; }
+  }
+
+  _renderGroupSection(i, gs, config) {
+    const { group, state } = gs;
+    const first = i === 0;
+    let auto = '';
+    if (state.hasAutomation) {
+      const on = state.automationOn;
+      if (this._canWrite() && !this._autoPending) {
+        auto = `<button type="button" class="hp ${on ? 'auto' : 'auto-off'}" data-action="toggle-automation" data-group="${i}" aria-pressed="${on}" title="${on ? '點擊關閉自動控制' : '點擊恢復自動控制'}">${on ? '自動' : '自動停止'}</button>`;
+      } else {
+        auto = `<span class="hp ${on ? 'auto' : 'auto-off'}">${on ? '自動' : '自動停止'}</span>`;
+      }
+    }
+    const motion = state.moving ? '<span class="hp moving">移動中</span>' : '<span class="hp idle">待機</span>';
+    const head = `<div class="grp-head">
+        ${group.name ? `<span class="grp-name">${escapeHtml(group.name)}</span>` : ''}
+        <span class="grp-pills">${auto}${motion}</span>
+      </div>`;
+    const gauge = config.show_gauge ? this._renderGroupGauge(state, config) : '';
+    const covers = state.covers.length ? `<div class="covers">${this._renderCoverRows(state.covers, config)}</div>` : '';
+    const causal = config.show_last_action ? this._renderLastAction(state) : '';
+    return `<div class="group-sec${first ? ' first' : ''}" data-group="${i}">
+        ${head}${gauge}${covers}${causal}
+      </div>`;
+  }
+
+  // Display-only gauge for one group (positions computed at render time; per-group
+  // threshold dragging is a later phase).
+  _renderGroupGauge(state, config) {
+    const scaleMax = config.scale_max || 24000;
+    const pct = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, (v / scaleMax) * 100)) : 0);
+    const open = state.openTh, close = state.closeTh;
+    const po = pct(open), pc = pct(close), pn = pct(state.lux);
+    const zone = zoneFor(state.lux, open, close);
+    const maxLabel = scaleMax >= 1000 ? `${Math.round(scaleMax / 1000)}k` : String(scaleMax);
+    const grad = (c, p) => `color-mix(in srgb, var(--causal-${c}) ${p}%, transparent)`;
+    const gradient = `linear-gradient(90deg, ${grad('green', 72)} 0%, ${grad('green', 72)} ${po}%, ${grad('amber', 78)} ${po}%, ${grad('amber', 78)} ${pc}%, ${grad('red', 72)} ${pc}%, ${grad('red', 72)} 100%)`;
+    const name = (state.lightName || '').trim();
+    const caption = name ? `決策光照 · ${name}` : '決策光照';
+    return `
+      <div class="g-head">
+        <span class="g-cap">${escapeHtml(caption)}</span>
+        <span class="g-val" style="color:${ZONE_COLOR[zone]}">${formatLux(state.lux)}<small>${escapeHtml(config.unit)}</small></span>
+        <span class="status ${zone}"><i class="d"></i><span class="status-txt">${STATUS_TEXT[zone]}</span></span>
+      </div>
+      <div class="gauge-wrap">
+        <div class="gauge" style="background:${gradient}"></div>
+        <span class="gchip o" style="left:${po}%">${formatLux(open)} 開啟</span>
+        <span class="gchip c" style="left:${pc}%">${formatLux(close)} 關閉</span>
+        <div class="grip o" style="left:${po}%" aria-disabled="true"></div>
+        <div class="grip c" style="left:${pc}%" aria-disabled="true"></div>
+        <div class="needle" style="left:${pn}%"></div>
+        <span class="g-edge">0</span>
+        <span class="g-edge max">${escapeHtml(maxLabel)}</span>
+      </div>`;
   }
 
   // ---- targeted gauge paint (used during drag; never rebuilds grip DOM) ----
@@ -545,26 +650,31 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     </div>`;
   }
 
-  // ---- automation toggle (header 自動 pill) ----
+  // ---- automation toggle (header 自動 pill; per-group in multi-group mode) ----
   _onClick(event) {
-    const action = event.target.closest?.('[data-action]')?.dataset.action;
+    const el = event.target.closest?.('[data-action]');
+    const action = el?.dataset.action;
     if (!action) return;
-    if (action === 'toggle-automation') this._onToggleAutomation();
-    else if (action === 'confirm-auto-off') this._commitAutomation(false);
+    if (action === 'toggle-automation') {
+      const g = el.dataset.group;
+      this._onToggleAutomation(g != null && g !== '' ? Number(g) : undefined);
+    }
+    else if (action === 'confirm-auto-off') this._commitAutomation(false, this._confirmAutoOff ? this._confirmAutoOff.group : undefined);
     else if (action === 'cancel-auto-off') this._dismissAutoOff();
     else if (action === 'confirm-th') this._commitThresholdConfirm();
     else if (action === 'cancel-th') this._dismissThresholdConfirm();
   }
-  _onToggleAutomation() {
+  _onToggleAutomation(groupIndex) {
     if (this._autoPending) return;
-    const state = this._state();
-    if (state.automationOn) { this._confirmAutoOff = true; this._render(); }
-    else this._commitAutomation(true);
+    const state = groupIndex == null ? this._state() : (this._groupStates()[groupIndex] || {}).state;
+    if (!state) return;
+    if (state.automationOn) { this._confirmAutoOff = { group: groupIndex }; this._render(); }
+    else this._commitAutomation(true, groupIndex);
   }
   _dismissAutoOff() { this._confirmAutoOff = false; this._render(); }
-  async _commitAutomation(turnOn) {
+  async _commitAutomation(turnOn, groupIndex) {
     this._confirmAutoOff = false;
-    const entityId = this._config.automation;
+    const entityId = groupIndex == null ? this._config.automation : (effectiveGroups(this._config)[groupIndex] || {}).automation;
     if (!entityId || !this._canWrite()) { this._render(); return; }
     this._autoPending = true;
     this._render();
@@ -581,11 +691,15 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     }
   }
   _renderAutoOffConfirm() {
+    const g = this._confirmAutoOff ? this._confirmAutoOff.group : undefined;
+    const groupName = g != null ? ((effectiveGroups(this._config)[g] || {}).name || '') : '';
+    const scope = groupName ? `<div class="scope">⚠ ${escapeHtml(groupName)}</div>` : '';
     return `<div class="auto-confirm-overlay">
       <div class="auto-confirm-backdrop" data-action="cancel-auto-off"></div>
       <div class="auto-confirm-dialog" role="dialog" aria-modal="true" aria-label="關閉自動控制確認">
         <h3>關閉自動控制？</h3>
-        <p>遮蔭將改為手動調整，不再依光照自動開關。</p>
+        <p>${groupName ? `${escapeHtml(groupName)}遮蔭` : '遮蔭'}將改為手動調整，不再依光照自動開關。</p>
+        ${scope}
         <div class="auto-confirm-actions">
           <button type="button" class="confirm-off" data-action="confirm-auto-off">確認關閉</button>
           <button type="button" data-action="cancel-auto-off">取消</button>

@@ -21,6 +21,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   device_type: 'shade',
   cover: '',
   covers: [],
+  groups: [],
   light_sensor: '',
   automation: '',
   threshold_open: '',
@@ -79,6 +80,25 @@ function normalizeCoverList(covers, cover) {
   return list;
 }
 
+// Control groups: each group is a complete control loop (light + thresholds +
+// automation + its covers). Per-group fields left empty inherit the global value.
+// Backward compat: with no `groups`, the flat covers/cover + global inputs form a
+// single implicit group, so legacy configs render exactly as before.
+function normalizeGroupsInput(groups) {
+  if (!Array.isArray(groups)) return [];
+  return groups.map((g) => {
+    const grp = (g && typeof g === 'object') ? g : {};
+    return {
+      name: str(grp.name),
+      covers: normalizeCoverList(grp.covers, grp.cover),
+      light_sensor: str(grp.light_sensor),
+      threshold_open: str(grp.threshold_open),
+      threshold_close: str(grp.threshold_close),
+      automation: str(grp.automation),
+    };
+  });
+}
+
 export function normalizeConfig(input) {
   const value = input && typeof input === 'object' ? input : {};
   const scaleMax = Number(value.scale_max);
@@ -90,6 +110,7 @@ export function normalizeConfig(input) {
     device_type: DEVICE_TYPES.includes(value.device_type) ? value.device_type : 'shade',
     cover: str(value.cover),
     covers: normalizeCoverList(value.covers, value.cover),
+    groups: normalizeGroupsInput(value.groups),
     light_sensor: str(value.light_sensor),
     automation: str(value.automation),
     threshold_open: str(value.threshold_open),
@@ -116,6 +137,37 @@ export function applyEditorChange(config, change) {
   const { property, value } = change || {};
   if (CONFIG_KEYS.includes(property)) next[property] = value;
   return normalizeConfig(next);
+}
+
+// Resolve the effective control groups: each group's light_sensor / thresholds /
+// automation fall back to the global value when left empty. With no `groups`, the
+// flat covers/cover + global inputs form a single implicit group (legacy configs
+// and the common single-zone case render exactly as before).
+export function effectiveGroups(config) {
+  const g = config && typeof config === 'object' ? config : {};
+  const raw = Array.isArray(g.groups) ? g.groups : [];
+  const pick = (groupValue, globalValue) => {
+    const v = str(groupValue);
+    return v !== '' ? v : str(globalValue);
+  };
+  if (raw.length > 0) {
+    return raw.map((grp) => ({
+      name: str(grp.name),
+      covers: normalizeCoverList(grp.covers, grp.cover),
+      light_sensor: pick(grp.light_sensor, g.light_sensor),
+      threshold_open: pick(grp.threshold_open, g.threshold_open),
+      threshold_close: pick(grp.threshold_close, g.threshold_close),
+      automation: pick(grp.automation, g.automation),
+    }));
+  }
+  return [{
+    name: '',
+    covers: normalizeCoverList(g.covers, g.cover),
+    light_sensor: str(g.light_sensor),
+    threshold_open: str(g.threshold_open),
+    threshold_close: str(g.threshold_close),
+    automation: str(g.automation),
+  }];
 }
 
 // ---- device state resolvers (the extensibility point) ----
