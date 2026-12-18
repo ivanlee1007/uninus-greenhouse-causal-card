@@ -348,3 +348,16 @@ test('effectiveGroups: group covers dedupe + drop invalid like flat covers', () 
   assert.equal(gs.length, 1);
   assert.deepEqual(gs[0].covers, ['cover.a']);
 });
+
+test('effectiveGroups: per-group light_label is independent (no global inheritance)', () => {
+  const c = normalizeConfig({
+    light_label: 'global label',
+    groups: [
+      { name: 'A', covers: ['cover.a'], light_label: 'north light' },
+      { name: 'B', covers: ['cover.b'] },
+    ],
+  });
+  const gs = effectiveGroups(c);
+  assert.equal(gs[0].light_label, 'north light');
+  assert.equal(gs[1].light_label, '');  // empty -> render falls back to sensor name
+});

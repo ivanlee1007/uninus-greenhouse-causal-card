@@ -90,6 +90,7 @@ function normalizeGroupsInput(groups) {
     const grp = (g && typeof g === 'object') ? g : {};
     return {
       name: str(grp.name),
+      light_label: str(grp.light_label),
       covers: normalizeCoverList(grp.covers, grp.cover),
       light_sensor: str(grp.light_sensor),
       threshold_open: str(grp.threshold_open),
@@ -153,6 +154,7 @@ export function effectiveGroups(config) {
   if (raw.length > 0) {
     return raw.map((grp) => ({
       name: str(grp.name),
+      light_label: str(grp.light_label),
       covers: normalizeCoverList(grp.covers, grp.cover),
       light_sensor: pick(grp.light_sensor, g.light_sensor),
       threshold_open: pick(grp.threshold_open, g.threshold_open),
@@ -162,6 +164,7 @@ export function effectiveGroups(config) {
   }
   return [{
     name: '',
+    light_label: '',
     covers: normalizeCoverList(g.covers, g.cover),
     light_sensor: str(g.light_sensor),
     threshold_open: str(g.threshold_open),

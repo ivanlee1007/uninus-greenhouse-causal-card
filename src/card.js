@@ -127,10 +127,9 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     .more{font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c);line-height:1.6;margin-top:6px;white-space:pre-line}
     .more b{color:var(--primary-text-color,#15262e)}
     .empty{padding:8px 2px;color:var(--secondary-text-color,#51636c);font-size:calc(var(--fs)*0.7);line-height:1.6}
-    .group-sec{padding:11px 0 7px;border-top:1px solid var(--divider-color,rgba(20,40,50,.1))}
-    .group-sec.first{border-top:0;padding-top:2px}
+    .group-sec{background:color-mix(in srgb,var(--primary-text-color,#15262e) 3%,transparent);border:1px solid var(--divider-color,rgba(20,40,50,.12));border-radius:11px;padding:11px 13px;margin:0 0 10px}
     .grp-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
-    .grp-name{font-size:calc(var(--fs)*0.82);font-weight:800}
+    .grp-name{font-size:calc(var(--fs)*0.64);font-weight:800;padding:2.5px 10px;border-radius:999px;background:color-mix(in srgb,var(--primary-color,#0a6ed1) 13%,transparent);color:var(--primary-color,#0a6ed1)}
     .grp-pills{margin-left:auto;display:flex;gap:6px}
   `;
 
@@ -411,7 +410,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
         ${group.name ? `<span class="grp-name">${escapeHtml(group.name)}</span>` : ''}
         <span class="grp-pills">${auto}${motion}</span>
       </div>`;
-    const gauge = config.show_gauge ? this._renderGroupGauge(state, config) : '';
+    const gauge = config.show_gauge ? this._renderGroupGauge(state, config, group) : '';
     const covers = state.covers.length ? `<div class="covers">${this._renderCoverRows(state.covers, config)}</div>` : '';
     const causal = config.show_last_action ? this._renderLastAction(state) : '';
     return `<div class="group-sec${first ? ' first' : ''}" data-group="${i}">
@@ -421,7 +420,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
 
   // Display-only gauge for one group (positions computed at render time; per-group
   // threshold dragging is a later phase).
-  _renderGroupGauge(state, config) {
+  _renderGroupGauge(state, config, group) {
     const scaleMax = config.scale_max || 24000;
     const pct = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, (v / scaleMax) * 100)) : 0);
     const open = state.openTh, close = state.closeTh;
@@ -430,7 +429,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const maxLabel = scaleMax >= 1000 ? `${Math.round(scaleMax / 1000)}k` : String(scaleMax);
     const grad = (c, p) => `color-mix(in srgb, var(--causal-${c}) ${p}%, transparent)`;
     const gradient = `linear-gradient(90deg, ${grad('green', 72)} 0%, ${grad('green', 72)} ${po}%, ${grad('amber', 78)} ${po}%, ${grad('amber', 78)} ${pc}%, ${grad('red', 72)} ${pc}%, ${grad('red', 72)} 100%)`;
-    const name = (state.lightName || '').trim();
+    const label = ((group && group.light_label) || '').trim();
+    const name = label || (state.lightName || '').trim();
     const caption = name ? `決策光照 · ${name}` : '決策光照';
     return `
       <div class="g-head">

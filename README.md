@@ -85,7 +85,7 @@ groups:
 | `device_type` | string | `shade` | 裝置型別（v1：僅遮陰） |
 | `cover` | entity | | 遮蔭 Cover（單一）——讀取 `current_position`／`coverage_position`／`position_confidence`。多重請用 `covers`。 |
 | `covers` | list\<entity\> | | 多個遮蔭 Cover，共用下方的 `light_sensor`／門檻／`automation`。優先於 `cover`；會列出各 cover 自己的位置＋可信度，並彙總因果結果。 |
-| `groups` | list\<object\> | | 控制群組（進階）：每組 `{ name, covers, light_sensor?, threshold_open?, threshold_close?, automation? }` 為獨立控制迴路；空白欄位繼承全域默認。有 `groups` 時優先於 `covers`／`cover`，每組渲染為獨立區塊（各組有儀表／自動化開關／因果鏈）。 |
+| `groups` | list\<object\> | | 控制群組（進階）：每組 `{ name, light_label?, covers, light_sensor?, threshold_open?, threshold_close?, automation? }` 為獨立控制迴路；空白欄位繼承全域默認（`light_label` 空白＝用 sensor 名稱）。有 `groups` 時優先於 `covers`／`cover`，每組渲染為獨立區塊（各組有儀表／自動化開關／因果鏈）。 |
 | `light_sensor` | entity | | 決策光照 sensor |
 | `automation` | entity | | 自動化——讀取 `last_triggered` |
 | `threshold_open`／`threshold_close` | entity | | `input_number.*` 門檻（可在儀表上拖曳） |

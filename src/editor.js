@@ -234,6 +234,7 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
       <label>遮蔭 Cover（一起動作）</label>
       <div class="cov-list">${rows || '<p class="hint">尚未選擇遮蔭 Cover。</p>'}</div>
       <button type="button" class="add-btn" data-action="add-group-cover" data-group-index="${gi}">＋ 新增遮蔭</button>
+      <div class="field"><label>光照名稱（預設用 sensor 名稱）</label><input data-group-field="light_label" data-group-index="${gi}" value="${escapeHtml(g.light_label || '')}" placeholder="空白＝用 sensor 名稱"></div>
       <div class="grid">
         ${this._groupEntity(gi, 'light_sensor', '決策光照 · 空白＝繼承全域', g.light_sensor, ['sensor'])}
         ${this._groupEntity(gi, 'threshold_open', '開啟門檻 · 空白＝繼承全域', g.threshold_open, ['input_number'])}
