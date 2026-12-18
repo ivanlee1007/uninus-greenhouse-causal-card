@@ -2,28 +2,28 @@
 
 ![UNiNUS Greenhouse Causal Card](assets/preview.png)
 
-A Lovelace custom card for Home Assistant that shows **the "cause and effect" of a greenhouse facility device at a glance** — who, when, and why put a device (v1: shade/遮陰) into its current state. It complements `uninus-greenhouse-rollup` (integration) and `uninus-greenhouse-rollup-card` (operation card): the rollup-card answers "where is it + operate it", this card answers "why".
+一張 Home Assistant Lovelace 自訂卡片，讓你**一眼看懂溫室設施設備的因果**——誰、在什麼時候、為什麼把設備（v1：遮陰）操作成現在這個狀態。它與 `uninus-greenhouse-rollup`（整合）和 `uninus-greenhouse-rollup-card`（操作卡）互補：rollup-card 回答「它在哪＋怎麼操作」，這張卡回答「為什麼」。
 
-## Features (v1: Shade 遮陰)
+## 功能（v1：遮陰 Shade）
 
-- **Shade position visualization**: roller + fabric diagram, fabric height = shade deployment; position confidence badge (calibrated / estimated / unknown). Unknown position is shown honestly (`—`), never fabricated.
-- **Multiple covers, one decision**: point the card at several shade covers that share one light sensor / thresholds / automation — it lists each cover's own position + confidence and aggregates the causal result (e.g. `3 遮蔭：1 全開 · 2 半開`). The single `cover` key still works exactly as before.
-- **Decision light gauge**: three-zone light scale (green = supports opening / amber = hysteresis / red = supports closing), needle = current light.
-- **Drag thresholds directly on the gauge**: green grip = open threshold, red grip = close threshold; drag to adjust (writes back to `input_number`), keyboard `←` `→` also works. Enabled only for admins while connected.
-- **Last-action causal chain**: light reason → time → result.
-- **Editable rules with live values**: the details-drawer text is user-editable (`rules_text`, font size via `rules_font_size`) and can embed `{{ states('entity') }}` / `{{ states('entity').attributes.attr }}` — substituted with live entity values (numbers thousands-formatted) on every update. Only the `states('...')` pattern resolves client-side; full Jinja2 needs a HA template sensor.
-- **Command-level motor wording**: 待機 / 移動中 — never claims "physically confirmed".
-- **Read-only**: this card performs no open/stop/close (avoids duplicate control with rollup-card).
+- **遮蔭位置視覺化**：捲揚＋布料圖，布料高度＝遮蔭部署程度；位置可信度徽章（已校正／估計／未知）。未知的位置誠實顯示（`—`），絕不捏造。
+- **多重 Cover 共用一個決策**：可指向多個共用同一光照 sensor／門檻／自動化的遮蔭 cover——列出各 cover 自己的位置＋可信度，並彙總因果結果（例：`3 遮蔭：1 全開 · 2 半開`）。單一 `cover` 設定與先前完全相同、繼續有效。
+- **決策光照儀表**：三區光照刻度（綠＝適合開啟／琥珀＝遲滯／紅＝適合關閉），指針＝目前光照。
+- **直接在儀表上拖曳門檻**：綠握把＝開啟門檻、紅握把＝關閉門檻；拖曳調整（寫回 `input_number`），鍵盤 `←` `→` 也可用。僅在連線時對管理員啟用。
+- **最後動作因果鏈**：光照原因 → 時間 → 結果。
+- **可編輯規則＋模板取值**：詳細抽屜的文字可自訂（`rules_text`，文字大小用 `rules_font_size`），並可嵌入 `{{ states('entity') }}`／`{{ states('entity').attributes.attr }}`——每次更新時以即時 entity 值替換（數字自動加千分位）。只有 `states('...')` 這種語法在前端解析；完整 Jinja2 需改用 HA 模板 sensor。
+- **指令級馬達用語**：待機／移動中——永不聲稱「實體已確認」。
+- **唯讀**：這張卡不執行開／停／關（避免與 rollup-card 重複控制）。
 
-## Installation (HACS)
+## 安裝（HACS）
 
-1. HACS → Dashboards → Custom repositories, add `https://github.com/ivanlee1007/uninus-greenhouse-causal-card` (type: **Dashboard**).
-2. Install "UNiNUS Greenhouse Causal Card".
-3. The dashboard resource is added automatically (`render_readme`).
+1. HACS → Dashboards → Custom repositories，新增 `https://github.com/ivanlee1007/uninus-greenhouse-causal-card`（type：**Dashboard**）。
+2. 安裝「UNiNUS Greenhouse Causal Card」。
+3. 卡片資源會自動加入（`render_readme`）。
 
-## Configuration
+## 設定
 
-Use the visual editor (entity pickers filtered by domain — no typing entity ids), or YAML:
+使用視覺編輯器（entity picker 依 domain 過濾——不需手打 entity id），或 YAML：
 
 ```yaml
 type: custom:uninus-greenhouse-causal-card
@@ -38,7 +38,7 @@ scale_max: 24000
 unit: lx
 ```
 
-Multiple covers sharing one light sensor / thresholds / automation — use `covers` (a list) instead of `cover`:
+多個 cover 共用同一組光照 sensor／門檻／自動化時——用 `covers`（清單）代替 `cover`：
 
 ```yaml
 type: custom:uninus-greenhouse-causal-card
@@ -54,40 +54,40 @@ threshold_open: input_number.outer_shade_open_th
 threshold_close: input_number.outer_shade_close_th
 ```
 
-## Config reference
+## 設定參照
 
-| Key | Type | Default | Description |
+| 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `title` | string | | Card title |
-| `device_type` | string | `shade` | Device type (v1: shade only) |
-| `cover` | entity | | Shade Cover (single) — reads `current_position` / `coverage_position` / `position_confidence`. Use `covers` for multiple. |
-| `covers` | list\<entity\> | | Multiple shade Covers sharing the `light_sensor` / thresholds / `automation` below. Takes precedence over `cover`; each cover is listed with its own position + confidence and the causal result is aggregated. |
-| `light_sensor` | entity | | Decision light sensor |
-| `automation` | entity | | Automation — reads `last_triggered` |
-| `threshold_open` / `threshold_close` | entity | | `input_number.*` thresholds (draggable on the gauge) |
-| `scale_max` | number | `24000` | Light gauge scale maximum |
-| `unit` | string | `lx` | Light unit |
-| `rules_text` | string | | Custom rules text for the details drawer. Empty = built-in default. Supports `{{ states('entity') }}` / `{{ states('entity').attributes.attr }}` templates (live values). |
-| `rules_font_size` | number | `0` | Rules text font size in px. `0` = auto (scales with the card). |
-| `show_gauge` | bool | `true` | Show the light gauge (with draggable thresholds) |
-| `show_last_action` | bool | `true` | Show the last-action causal chain |
-| `show_confidence` | bool | `true` | Show the position confidence badge |
-| `draggable_thresholds` | bool | `true` | Allow dragging thresholds on the gauge (admin only) |
-| `show_details` | bool | `false` | Show the editable rules details drawer |
+| `title` | string | | 卡片標題 |
+| `device_type` | string | `shade` | 裝置型別（v1：僅遮陰） |
+| `cover` | entity | | 遮蔭 Cover（單一）——讀取 `current_position`／`coverage_position`／`position_confidence`。多重請用 `covers`。 |
+| `covers` | list\<entity\> | | 多個遮蔭 Cover，共用下方的 `light_sensor`／門檻／`automation`。優先於 `cover`；會列出各 cover 自己的位置＋可信度，並彙總因果結果。 |
+| `light_sensor` | entity | | 決策光照 sensor |
+| `automation` | entity | | 自動化——讀取 `last_triggered` |
+| `threshold_open`／`threshold_close` | entity | | `input_number.*` 門檻（可在儀表上拖曳） |
+| `scale_max` | number | `24000` | 光照儀表刻度最大值 |
+| `unit` | string | `lx` | 光照單位 |
+| `rules_text` | string | | 詳細抽屜的自訂規則文字。留空＝用內建預設文字。支援 `{{ states('entity') }}`／`{{ states('entity').attributes.attr }}` 模板（即時取值）。 |
+| `rules_font_size` | number | `0` | 規則文字大小（px）。`0`＝自動（隨卡寬縮放）。 |
+| `show_gauge` | bool | `true` | 顯示光照儀表（含可拖曳門檻） |
+| `show_last_action` | bool | `true` | 顯示最後動作因果鏈 |
+| `show_confidence` | bool | `true` | 顯示位置可信度徽章 |
+| `draggable_thresholds` | bool | `true` | 允許在儀表上拖曳門檻（僅管理員） |
+| `show_details` | bool | `false` | 顯示可編輯規則的詳細抽屜 |
 
-## Roadmap
+## 路線圖
 
-- **v1**: Shade (outer/inner; light single-driver causality, faithfully derived).
-- **Future**: rollup (rain/wind/temp/light multi-cause — needs per-event provenance), fan, skylight. Add a resolver to `src/model.js` + a `device_type`; the card/editor skeleton is reused as-is.
+- **v1**：遮陰（外／內；光照單一驅動來源的因果，忠實推導）。
+- **未來**：rollup（雨／風／溫／光 多因——需要逐事件溯源）、風扇、天窗。在 `src/model.js` 新增 resolver＋`device_type`；卡片／編輯器骨架直接沿用。
 
-## Development
+## 開發
 
 ```bash
 npm install
 npm run build   # esbuild -> uninus-greenhouse-causal-card.js
-npm test        # node --test (unit + contract tests)
+npm test        # node --test（單元＋契約測試）
 ```
 
-## License
+## 授權
 
 MIT
