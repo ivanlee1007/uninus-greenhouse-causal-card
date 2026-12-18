@@ -16,6 +16,7 @@ import {
   resolveCausalChain,
   aggregateResult,
   isValidEntity,
+  renderRulesTemplate,
 } from '../src/model.js';
 
 test('DEVICE_TYPES ships shade in v1', () => {
@@ -64,6 +65,37 @@ test('normalizeConfig: rules_font_size defaults 0, coerces positive int, clamps 
   assert.equal(normalizeConfig({ rules_font_size: 0 }).rules_font_size, 0);
   assert.equal(normalizeConfig({ rules_font_size: -5 }).rules_font_size, 0);
   assert.equal(normalizeConfig({ rules_font_size: 'abc' }).rules_font_size, 0);
+});
+
+test('renderRulesTemplate substitutes states() entity values (方案 A lightweight template)', () => {
+  const states = {
+    'input_number.close_th': { state: '18000', attributes: {} },
+    'sensor.lux': { state: '12345.6', attributes: { friendly_name: '溫室光照計' } },
+  };
+  // entity state, thousands-formatted
+  assert.equal(
+    renderRulesTemplate(`光照度 > {{ states('input_number.close_th') }} lx 時關閉`, states),
+    '光照度 > 18,000 lx 時關閉',
+  );
+  // attribute access
+  assert.equal(
+    renderRulesTemplate(`光源：{{ states('sensor.lux').attributes.friendly_name }}`, states),
+    '光源：溫室光照計',
+  );
+  // decimal formatting
+  assert.equal(renderRulesTemplate(`{{ states('sensor.lux') }}`, states), '12,345.6');
+  // multiple substitutions in one string
+  assert.equal(
+    renderRulesTemplate(`開 {{ states('input_number.close_th') }} 關 {{ states('sensor.lux') }}`, states),
+    '開 18,000 關 12,345.6',
+  );
+  // missing entity -> em dash; non-numeric state stays as-is
+  assert.equal(renderRulesTemplate(`{{ states('sensor.nope') }}`, states), '—');
+  assert.equal(renderRulesTemplate(`{{ states('automation.x') }}`, { 'automation.x': { state: 'on', attributes: {} } }), 'on');
+  // no {{ -> unchanged
+  assert.equal(renderRulesTemplate('純文字規則', states), '純文字規則');
+  // full Jinja2 ({% %}) is out of scope: only states() resolves, the rest stays literal
+  assert.equal(renderRulesTemplate(`{% if x %}{{ states('sensor.lux') }}{% endif %}`, states), `{% if x %}12,345.6{% endif %}`);
 });
 
 test('resolveShadeState: lightName from sensor friendly_name', () => {

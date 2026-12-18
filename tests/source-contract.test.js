@@ -142,3 +142,11 @@ test('rules drawer text is user-editable (rules_text) with an optional font-size
   assert.doesNotMatch(card, /規則 · 資料/);
   assert.match(card, /<summary>規則<\/summary>/);
 });
+
+test('editable rules support lightweight states() template substitution (方案 A)', async () => {
+  const card = await source('src/card.js');
+  const model = await source('src/model.js');
+  assert.match(model, /export function renderRulesTemplate/);
+  assert.match(model, /formatStateValue/);
+  assert.match(card, /renderRulesTemplate/);
+});

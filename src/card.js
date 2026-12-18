@@ -7,6 +7,7 @@ import {
   confidenceLabel,
   formatLux,
   resolveCausalChain,
+  renderRulesTemplate,
 } from './model.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -338,7 +339,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
   _renderDetails(state) {
     const config = this._config;
     const fallback = '決策光照低於開啟門檻持續 → 開；高於關閉門檻持續 → 關（遲滯區內維持）。';
-    const rules = (config.rules_text || '').trim() || fallback;
+    const rules = renderRulesTemplate((config.rules_text || '').trim() || fallback, this._hass?.states);
     const size = config.rules_font_size > 0 ? ` style="font-size:${config.rules_font_size}px"` : '';
     return `
       <details><summary>規則</summary><div class="more"${size}>${escapeHtml(rules)}</div></details>`;

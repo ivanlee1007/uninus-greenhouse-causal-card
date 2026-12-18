@@ -259,3 +259,33 @@ export function resolveCausalChain(state, now) {
   const triggered = formatTriggered(state.lastTriggered, now);
   return { zone, reason, result, time: triggered.time, ago: triggered.ago, derived: true };
 }
+
+// ---- editable rules text: lightweight client-side template (方案 A) ----
+//
+// HA's `{{ }}` templates are Jinja2 rendered server-side by HA Core; a custom
+// card cannot run the Jinja2 engine in the browser. This is a deliberately tiny
+// client-side substitute: it resolves the `states('entity')` and
+// `states('entity').attributes.attr` patterns from the live hass states object so
+// user-editable rules can embed real entity values (and stay live on every hass
+// update). Full Jinja2 (conditionals, loops, filters, math) is out of scope —
+// use a HA template sensor for that.
+
+function formatStateValue(val) {
+  const m = String(val).match(/^(-?)(\d+)(\.\d+)?$/);
+  if (!m) return String(val);
+  return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (m[3] || '');
+}
+
+export function renderRulesTemplate(text, states) {
+  if (typeof text !== 'string' || text.indexOf('{{') === -1) return text;
+  return text.replace(
+    /\{\{\s*states\(\s*['"]([^'"]+)['"]\s*\)\s*(?:\.\s*attributes\s*\.\s*([A-Za-z0-9_]+)\s*)?\}\}/g,
+    (match, entityId, attr) => {
+      const st = states && typeof states === 'object' ? states[entityId] : null;
+      if (!st) return '—';
+      const val = attr ? (st.attributes ? st.attributes[attr] : undefined) : st.state;
+      if (val == null || val === '') return '—';
+      return formatStateValue(val);
+    },
+  );
+}
