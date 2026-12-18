@@ -8,6 +8,7 @@
 
 - **遮蔭位置視覺化**：捲揚＋布料圖，布料高度＝遮蔭部署程度；位置可信度徽章（已校正／估計／未知）。未知的位置誠實顯示（`—`），絕不捏造。
 - **多重 Cover 共用一個決策**：可指向多個共用同一光照 sensor／門檻／自動化的遮蔭 cover——列出各 cover 自己的位置＋可信度，並彙總因果結果（例：`3 遮蔭：1 全開 · 2 半開`）。單一 `cover` 設定與先前完全相同、繼續有效。
+- **控制群組（多組決策）**：當不同區域要用不同光源／門檻／自動化時——用 `groups` 把遮蔭分群，每組＝獨立控制迴路（光源＋門檻＋自動化＋cover），各組有獨立的儀表、自動化開關與因果鏈。群組可共用或獨立覆寫（空白欄位繼承全域默認值）。單一群組與舊配置渲染與先前完全相同。
 - **決策光照儀表**：三區光照刻度（綠＝適合開啟／琥珀＝遲滯／紅＝適合關閉），指針＝目前光照。
 - **直接在儀表上拖曳門檻**：綠握把＝開啟門檻、紅握把＝關閉門檻；拖曳調整（寫回 `input_number`），鍵盤 `←` `→` 也可用。僅在連線時對管理員啟用。
 - **最後動作因果鏈**：光照原因 → 時間 → 結果。
@@ -54,6 +55,28 @@ threshold_open: input_number.outer_shade_open_th
 threshold_close: input_number.outer_shade_close_th
 ```
 
+各組要獨立的光源／門檻／自動化時——用 `groups`：全域欄位成為默認值、各組空白欄位繼承它，並可逐組覆寫。
+
+```yaml
+type: custom:uninus-greenhouse-causal-card
+title: 外遮蔭
+device_type: shade
+# 全域默認（各組空白欄位繼承）
+light_sensor: sensor.si_qu_guang_zhao_du_ping_jun_zhi
+threshold_open: input_number.outer_shade_open_th
+threshold_close: input_number.outer_shade_close_th
+groups:
+  - name: 北區
+    covers: [cover.wai_zhe_yin_north, cover.wai_zhe_yin_south]
+    light_sensor: sensor.north_light        # 覆寫：這組的光源
+    automation: automation.north_shade
+  - name: 南區
+    covers: [cover.wai_zhe_yin_west]
+    threshold_open: input_number.south_open_th    # 覆寫：這組的獨立門檻
+    threshold_close: input_number.south_close_th
+    automation: automation.south_shade
+```
+
 ## 設定參照
 
 | 欄位 | 型別 | 預設 | 說明 |
@@ -62,6 +85,7 @@ threshold_close: input_number.outer_shade_close_th
 | `device_type` | string | `shade` | 裝置型別（v1：僅遮陰） |
 | `cover` | entity | | 遮蔭 Cover（單一）——讀取 `current_position`／`coverage_position`／`position_confidence`。多重請用 `covers`。 |
 | `covers` | list\<entity\> | | 多個遮蔭 Cover，共用下方的 `light_sensor`／門檻／`automation`。優先於 `cover`；會列出各 cover 自己的位置＋可信度，並彙總因果結果。 |
+| `groups` | list\<object\> | | 控制群組（進階）：每組 `{ name, covers, light_sensor?, threshold_open?, threshold_close?, automation? }` 為獨立控制迴路；空白欄位繼承全域默認。有 `groups` 時優先於 `covers`／`cover`，每組渲染為獨立區塊（各組有儀表／自動化開關／因果鏈）。 |
 | `light_sensor` | entity | | 決策光照 sensor |
 | `automation` | entity | | 自動化——讀取 `last_triggered` |
 | `threshold_open`／`threshold_close` | entity | | `input_number.*` 門檻（可在儀表上拖曳） |
