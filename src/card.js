@@ -142,7 +142,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     this._config = normalizeConfig({});
     this._hass = null;
     this._draft = { o: null, c: null };
-    this._dragging = null;
+    this._groupDrafts = {};       // per-group drafts for multi-group drag: { [gi]: { o, c } }
+    this._dragging = null;        // { gi, which } while a drag is active, else null
     this._commitTimers = {};
     this._flashTimers = {};
     this._confirmAutoOff = false;
@@ -154,7 +155,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
 
   set hass(value) {
     this._hass = value;
-    if (this._dragging) this._paintGauge();
+    if (this._dragging) this._paintGauge(this._dragging.gi);
     else { this._reconcileDraft(); this._render(); }
   }
   get hass() { return this._hass; }
@@ -186,7 +187,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
 
   // ---- state ----
   _state() { return resolveDeviceState(this._config.device_type, this._hass && this._hass.states, this._config); }
-  _thresholds(state) { return { open: this._draft.o ?? state.openTh, close: this._draft.c ?? state.closeTh }; }
+  _thresholds(state, draft) { const d = draft || this._draft; return { open: d.o ?? state.openTh, close: d.c ?? state.closeTh }; }
   _canWrite() {
     return Boolean(this._hass && typeof this._hass.callService === 'function' && this._hass.user && this._hass.user.is_admin === true);
   }
@@ -195,6 +196,37 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const state = this._state();
     if (this._draft.o != null && state.openTh === this._draft.o) this._draft.o = null;
     if (this._draft.c != null && state.closeTh === this._draft.c) this._draft.c = null;
+    const multi = effectiveGroups(this._config).length > 1 ? this._groupStates() : [];
+    for (const key of Object.keys(this._groupDrafts)) {
+      const d = this._groupDrafts[key];
+      const gs = multi[Number(key)];
+      if (!d || !gs) continue;
+      if (d.o != null && gs.state.openTh === d.o) d.o = null;
+      if (d.c != null && gs.state.closeTh === d.c) d.c = null;
+    }
+  }
+  // Per-group draft object: single-group uses the flat _draft; multi-group indexes _groupDrafts.
+  _draftFor(gi) {
+    if (gi == null) return this._draft;
+    return this._groupDrafts[gi] || (this._groupDrafts[gi] = { o: null, c: null });
+  }
+  // Resolve everything a paint/drag/commit needs for one gauge: its state, draft,
+  // the DOM subtree to query within, the threshold entities to write, and the group
+  // name. gi == null -> single-group (legacy), which behaves exactly as before.
+  _groupCtx(gi) {
+    if (gi == null) {
+      return {
+        gi: null, state: this._state(), draft: this._draft, root: this.shadowRoot,
+        openEntity: this._config.threshold_open, closeEntity: this._config.threshold_close, groupName: '',
+      };
+    }
+    const group = effectiveGroups(this._config)[gi] || {};
+    const gs = this._groupStates()[gi] || {};
+    return {
+      gi, state: gs.state, draft: this._draftFor(gi),
+      root: this.shadowRoot.querySelector(`.group-sec[data-group="${gi}"]`) || this.shadowRoot,
+      openEntity: group.threshold_open, closeEntity: group.threshold_close, groupName: group.name || '',
+    };
   }
 
   // ---- render ----
@@ -363,9 +395,8 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
   // ---- multi-group (control groups) ----
   // Each group is a complete control loop (light + thresholds + automation + its
   // covers), rendered as a stacked section. The single-group path is untouched, so
-  // legacy configs render exactly as before. Per-group threshold dragging is not
-  // wired yet (multi-group gauges are display-only); thresholds are edited via the
-  // editor / YAML.
+  // legacy configs render exactly as before. Each group's gauge is draggable: a drag
+  // writes to that group's own threshold_open/close entities (group override or global).
   _groupStates() {
     const groups = effectiveGroups(this._config);
     const states = this._hass && this._hass.states;
@@ -392,8 +423,11 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
         ${sections}
         ${details}
         ${this._confirmAutoOff ? this._renderAutoOffConfirm() : ''}
+        ${this._confirmTh ? this._renderThresholdConfirm() : ''}
       </div>`;
     if (detailsOpen) { const d = this.shadowRoot.querySelector('details'); if (d) d.open = true; }
+    this._attachInteractions();
+    gss.forEach((gs, i) => this._paintGauge(i));
   }
 
   _renderGroupSection(i, gs, config) {
@@ -413,7 +447,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
         ${group.name ? `<span class="grp-name">${escapeHtml(group.name)}</span>` : ''}
         <span class="grp-pills">${auto}${motion}</span>
       </div>`;
-    const gauge = config.show_gauge ? this._renderGroupGauge(state, config, group) : '';
+    const gauge = config.show_gauge ? this._renderGroupGauge(i, state, config, group) : '';
     const covers = state.covers.length ? `<div class="covers">${this._renderCoverRows(state.covers, config)}</div>` : '';
     const causal = config.show_last_action ? this._renderLastAction(state) : '';
     return `<div class="group-sec${first ? ' first' : ''}" data-group="${i}">
@@ -421,45 +455,44 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
       </div>`;
   }
 
-  // Display-only gauge for one group (positions computed at render time; per-group
-  // threshold dragging is a later phase).
-  _renderGroupGauge(state, config, group) {
+  // Gauge for one group. Renders the same structure as the single-group gauge
+  // (data hooks + draggable grips) so the shared drag logic and _paintGauge(gi)
+  // drive it; positions/values are painted right after render in _renderMulti.
+  _renderGroupGauge(gi, state, config, group) {
+    const canDrag = this._canDrag();
+    const dis = canDrag ? '' : 'aria-disabled="true"';
+    const cls = canDrag ? 'draggable' : '';
     const scaleMax = config.scale_max || 24000;
-    const pct = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100, (v / scaleMax) * 100)) : 0);
-    const open = state.openTh, close = state.closeTh;
-    const po = pct(open), pc = pct(close), pn = pct(state.lux);
-    const zone = zoneFor(state.lux, open, close);
     const maxLabel = scaleMax >= 1000 ? `${Math.round(scaleMax / 1000)}k` : String(scaleMax);
-    const grad = (c, p) => `color-mix(in srgb, var(--causal-${c}) ${p}%, transparent)`;
-    const gradient = `linear-gradient(90deg, ${grad('green', 72)} 0%, ${grad('green', 72)} ${po}%, ${grad('amber', 78)} ${po}%, ${grad('amber', 78)} ${pc}%, ${grad('red', 72)} ${pc}%, ${grad('red', 72)} 100%)`;
     const label = ((group && group.light_label) || '').trim();
     const name = label || (state.lightName || '').trim();
     const caption = name ? `決策光照 · ${name}` : '決策光照';
     return `
       <div class="g-head">
         <span class="g-cap">${escapeHtml(caption)}</span>
-        <span class="g-val" style="color:${ZONE_COLOR[zone]}">${formatLux(state.lux)}<small>${escapeHtml(config.unit)}</small></span>
-        <span class="status ${zone}"><i class="d"></i><span class="status-txt">${STATUS_TEXT[zone]}</span></span>
+        <span class="g-val" data-gval>—</span>
+        <span class="status unknown" data-status><i class="d"></i><span class="status-txt" data-status-txt>載入中</span></span>
       </div>
       <div class="gauge-wrap">
-        <div class="gauge" style="background:${gradient}"></div>
-        <span class="gchip o" style="left:${po}%">${formatLux(open)} 開啟</span>
-        <span class="gchip c" style="left:${pc}%">${formatLux(close)} 關閉</span>
-        <div class="grip o" style="left:${po}%" aria-disabled="true"></div>
-        <div class="grip c" style="left:${pc}%" aria-disabled="true"></div>
-        <div class="needle" style="left:${pn}%"></div>
+        <div class="gauge" data-gauge></div>
+        <span class="gchip o" data-chip-o>—</span>
+        <span class="gchip c" data-chip-c>—</span>
+        <div class="grip o ${cls}" data-grip="o" data-group-index="${gi}" role="slider" tabindex="${canDrag ? 0 : -1}" aria-label="開啟門檻 ${escapeHtml(config.unit)}" aria-valuemin="0" aria-valuemax="${scaleMax}" ${dis}></div>
+        <div class="grip c ${cls}" data-grip="c" data-group-index="${gi}" role="slider" tabindex="${canDrag ? 0 : -1}" aria-label="關閉門檻 ${escapeHtml(config.unit)}" aria-valuemin="0" aria-valuemax="${scaleMax}" ${dis}></div>
+        <div class="needle" data-needle></div>
         <span class="g-edge">0</span>
         <span class="g-edge max">${escapeHtml(maxLabel)}</span>
       </div>`;
   }
 
   // ---- targeted gauge paint (used during drag; never rebuilds grip DOM) ----
-  _paintGauge() {
-    const root = this.shadowRoot;
+  _paintGauge(gi = null) {
+    const ctx = this._groupCtx(gi);
+    const root = ctx.root;
     if (!root || !root.querySelector('[data-gauge]')) return;
     const config = this._config;
-    const state = this._state();
-    const { open, close } = this._thresholds(state);
+    const state = ctx.state;
+    const { open, close } = this._thresholds(state, ctx.draft);
     const scaleMax = config.scale_max || 24000;
     const pct = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(100, (value / scaleMax) * 100)) : 0);
     const po = pct(open), pc = pct(close), pn = pct(state.lux);
@@ -501,28 +534,31 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const root = this.shadowRoot;
     root.querySelectorAll('[data-grip]').forEach((grip) => {
       const which = grip.dataset.grip;
-      grip.addEventListener('pointerdown', (event) => this._onPointerDown(event, grip, which));
-      grip.addEventListener('pointermove', (event) => this._onPointerMove(event, which));
-      grip.addEventListener('pointerup', (event) => this._onPointerUp(event, grip, which));
-      grip.addEventListener('pointercancel', (event) => this._onPointerUp(event, grip, which));
-      grip.addEventListener('keydown', (event) => this._onKeydown(event, grip, which));
+      const raw = grip.dataset.groupIndex;
+      const gi = raw != null && raw !== '' ? Number(raw) : null;
+      grip.addEventListener('pointerdown', (event) => this._onPointerDown(event, grip, which, gi));
+      grip.addEventListener('pointermove', (event) => this._onPointerMove(event, which, gi));
+      grip.addEventListener('pointerup', (event) => this._onPointerUp(event, grip, which, gi));
+      grip.addEventListener('pointercancel', (event) => this._onPointerUp(event, grip, which, gi));
+      grip.addEventListener('keydown', (event) => this._onKeydown(event, grip, which, gi));
     });
   }
 
-  _valueFromPointer(event, which) {
-    const gauge = this.shadowRoot.querySelector('[data-gauge]');
+  _valueFromPointer(event, which, gi = null) {
+    const ctx = this._groupCtx(gi);
+    const gauge = ctx.root.querySelector('[data-gauge]');
     if (!gauge) return null;
     const rect = gauge.getBoundingClientRect();
     if (!rect.width) return null;
     const ratio = (event.clientX - rect.left) / rect.width;
     const raw = ratio * (this._config.scale_max || 24000);
-    return this._clampThreshold(which, Math.round(raw / STEP) * STEP);
+    return this._clampThreshold(which, Math.round(raw / STEP) * STEP, gi);
   }
 
-  _clampThreshold(which, value) {
+  _clampThreshold(which, value, gi = null) {
+    const ctx = this._groupCtx(gi);
     const scaleMax = this._config.scale_max || 24000;
-    const state = this._state();
-    const { open, close } = this._thresholds(state);
+    const { open, close } = this._thresholds(ctx.state, ctx.draft);
     let next = Math.max(0, Math.min(scaleMax, value));
     if (which === 'o') {
       const cap = Number.isFinite(close) ? close - MIN_GAP : scaleMax;
@@ -534,38 +570,38 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     return Math.max(0, Math.min(scaleMax, next));
   }
 
-  _onPointerDown(event, grip, which) {
+  _onPointerDown(event, grip, which, gi = null) {
     if (!this._canDrag()) return;
     event.preventDefault();
-    this._dragging = which;
-    const st = this._state();
-    this._dragOriginal = which === 'o' ? st.openTh : st.closeTh;
+    this._dragging = { gi, which };
+    const ctx = this._groupCtx(gi);
+    this._dragOriginal = which === 'o' ? ctx.state.openTh : ctx.state.closeTh;
     try { grip.setPointerCapture(event.pointerId); } catch (_) { /* synthetic */ }
-    const value = this._valueFromPointer(event, which);
-    if (value != null) { this._draft[which] = value; this._paintGauge(); }
+    const value = this._valueFromPointer(event, which, gi);
+    if (value != null) { ctx.draft[which] = value; this._paintGauge(gi); }
   }
 
-  _onPointerMove(event, which) {
-    if (this._dragging !== which) return;
-    const value = this._valueFromPointer(event, which);
-    if (value != null) { this._draft[which] = value; this._paintGauge(); }
+  _onPointerMove(event, which, gi = null) {
+    if (!this._dragging || this._dragging.which !== which || this._dragging.gi !== gi) return;
+    const value = this._valueFromPointer(event, which, gi);
+    if (value != null) { this._groupCtx(gi).draft[which] = value; this._paintGauge(gi); }
   }
 
-  _onPointerUp(event, grip, which) {
-    if (this._dragging !== which) return;
+  _onPointerUp(event, grip, which, gi = null) {
+    if (!this._dragging || this._dragging.which !== which || this._dragging.gi !== gi) return;
     this._dragging = null;
     try { grip.releasePointerCapture(event.pointerId); } catch (_) { /* synthetic */ }
-    const value = this._draft[which];
+    const value = this._groupCtx(gi).draft[which];
     const original = this._dragOriginal;
     this._dragOriginal = null;
     // No real change -> nothing to confirm or write
-    if (value == null || value === original) { this._draft[which] = null; this._paintGauge(); return; }
+    if (value == null || value === original) { this._groupCtx(gi).draft[which] = null; this._paintGauge(gi); return; }
     // Ask for confirmation before writing, so a mis-drag can't change the threshold
-    this._confirmTh = { which, value, original };
+    this._confirmTh = { which, value, original, gi };
     this._render();
   }
 
-  _onKeydown(event, grip, which) {
+  _onKeydown(event, grip, which, gi = null) {
     if (!this._canDrag()) return;
     let delta = 0;
     if (event.key === 'ArrowRight' || event.key === 'ArrowUp') delta = STEP;
@@ -574,33 +610,35 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     else if (event.key === 'PageDown') delta = -STEP * 4;
     else return;
     event.preventDefault();
-    const state = this._state();
-    const { open, close } = this._thresholds(state);
+    const ctx = this._groupCtx(gi);
+    const { open, close } = this._thresholds(ctx.state, ctx.draft);
     const current = which === 'o' ? open : close;
     if (!Number.isFinite(current)) return;
-    const value = this._clampThreshold(which, current + delta);
-    this._draft[which] = value;
-    this._paintGauge();
-    this._commitThreshold(which);
-    this._flashChip(which);
+    const value = this._clampThreshold(which, current + delta, gi);
+    ctx.draft[which] = value;
+    this._paintGauge(gi);
+    this._commitThreshold(which, gi);
+    this._flashChip(which, gi);
   }
 
-  _commitThreshold(which) {
-    clearTimeout(this._commitTimers[which]);
-    this._commitTimers[which] = setTimeout(() => {
-      const value = this._draft[which];
+  _commitThreshold(which, gi = null) {
+    const key = gi == null ? which : `${gi}:${which}`;
+    clearTimeout(this._commitTimers[key]);
+    this._commitTimers[key] = setTimeout(() => {
+      const value = this._groupCtx(gi).draft[which];
       if (value == null) return;
-      this._writeThreshold(which, value);
+      this._writeThreshold(which, value, gi);
     }, 350);
   }
 
-  _writeThreshold(which, value) {
-    const entityId = which === 'o' ? this._config.threshold_open : this._config.threshold_close;
+  _writeThreshold(which, value, gi = null) {
+    const ctx = this._groupCtx(gi);
+    const entityId = which === 'o' ? ctx.openEntity : ctx.closeEntity;
     if (!entityId || !this._hass || typeof this._hass.callService !== 'function') return;
     Promise.resolve(this._hass.callService('input_number', 'set_value', { entity_id: entityId, value }))
       .catch((error) => {
-        this._draft[which] = null;
-        this._paintGauge();
+        ctx.draft[which] = null;
+        this._paintGauge(gi);
         this.dispatchEvent(new CustomEvent('hass-notification', {
           detail: { message: `門檻寫入失敗：${error && error.message ? error.message : error}` },
           bubbles: true, composed: true,
@@ -608,37 +646,45 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
       });
   }
 
-  _flashChip(which) {
-    const chip = this.shadowRoot.querySelector(which === 'o' ? '[data-chip-o]' : '[data-chip-c]');
+  _flashChip(which, gi = null) {
+    const ctx = this._groupCtx(gi);
+    const chip = ctx.root.querySelector(which === 'o' ? '[data-chip-o]' : '[data-chip-c]');
     if (!chip) return;
     chip.classList.add('flash');
     chip.textContent = '✓ 已寫入';
-    clearTimeout(this._flashTimers[which]);
-    this._flashTimers[which] = setTimeout(() => { chip.classList.remove('flash'); this._paintGauge(); }, 1200);
+    const key = gi == null ? which : `${gi}:${which}`;
+    clearTimeout(this._flashTimers[key]);
+    this._flashTimers[key] = setTimeout(() => { chip.classList.remove('flash'); this._paintGauge(gi); }, 1200);
   }
 
   // ---- threshold change confirmation (after a mouse drag) ----
   _commitThresholdConfirm() {
     if (!this._confirmTh) return;
-    const { which, value } = this._confirmTh;
+    const { which, value, gi } = this._confirmTh;
     this._confirmTh = null;
     this._render();
-    this._writeThreshold(which, value);
-    this._flashChip(which);
+    this._writeThreshold(which, value, gi);
+    this._flashChip(which, gi);
   }
   _dismissThresholdConfirm() {
     if (!this._confirmTh) return;
-    const { which } = this._confirmTh;
+    const { which, gi } = this._confirmTh;
     this._confirmTh = null;
-    this._draft[which] = null;   // revert to the committed value
+    this._groupCtx(gi).draft[which] = null;   // revert to the committed value
     this._render();
   }
   _renderThresholdConfirm() {
-    const { which, value, original } = this._confirmTh;
+    const { which, value, original, gi } = this._confirmTh;
     const label = which === 'o' ? '開啟門檻' : '關閉門檻';
     const unit = escapeHtml(this._config.unit);
-    const n = (this._state().covers || []).length;
-    const scope = n > 1 ? `<div class="scope">⚠ 套用全部 ${n} 個遮蔭（共用門檻）</div>` : '';
+    let scope = '';
+    if (gi != null) {
+      const groupName = ((effectiveGroups(this._config)[gi] || {}).name || '').trim();
+      if (groupName) scope = `<div class="scope">⚠ ${escapeHtml(groupName)}</div>`;
+    } else {
+      const n = (this._state().covers || []).length;
+      scope = n > 1 ? `<div class="scope">⚠ 套用全部 ${n} 個遮蔭（共用門檻）</div>` : '';
+    }
     return `<div class="auto-confirm-overlay">
       <div class="auto-confirm-backdrop" data-action="cancel-th"></div>
       <div class="auto-confirm-dialog" role="dialog" aria-modal="true" aria-label="變更門檻確認">
