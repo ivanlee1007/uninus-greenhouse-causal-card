@@ -70,20 +70,23 @@ var D=Object.freeze(["shade"]),G=Object.freeze([{value:"auto",label:"\u81EA\u52D
     .status.amber{background:color-mix(in srgb,var(--causal-amber) 15%,transparent);color:var(--causal-amber)}
     .status.red{background:color-mix(in srgb,var(--causal-red) 13%,transparent);color:var(--causal-red)}
     .status.unknown{background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent);color:var(--secondary-text-color,#51636c)}
-    .gauge-wrap{position:relative;height:62px;margin:2px 0 6px}
+    .gauge-wrap{position:relative;height:62px;margin:2px 0 6px;-webkit-user-select:none;user-select:none}
     .gauge{position:absolute;left:0;right:0;top:28px;height:12px;border-radius:6px;box-shadow:inset 0 1px 2px rgba(20,40,50,.18);background:color-mix(in srgb,var(--primary-text-color,#15262e) 8%,transparent)}
     .gchip{position:absolute;top:1px;transform:translateX(-50%);font-size:calc(var(--fs)*0.6);font-weight:700;white-space:nowrap;padding:1px 7px;border-radius:999px;background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(20,40,50,.18);pointer-events:none;z-index:4;border:1px solid var(--divider-color,rgba(20,40,50,.1))}
     .gchip.o{color:var(--causal-green)} .gchip.c{color:var(--causal-red)}
     .gchip.flash{color:#fff}
     .gchip.o.flash{background:var(--causal-green);border-color:var(--causal-green)}
     .gchip.c.flash{background:var(--causal-red);border-color:var(--causal-red)}
-    .grip{position:absolute;top:18px;width:7px;height:32px;margin-left:-3.5px;border-radius:4px;z-index:3;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(20,40,50,.4);touch-action:none}
-    .grip.o{background:var(--causal-green)} .grip.c{background:var(--causal-red)}
+    .grip{position:absolute;top:12px;width:28px;height:44px;margin-left:-14px;z-index:3;touch-action:none;background:transparent;border:0;box-shadow:none}
+    .grip::before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:7px;height:32px;border-radius:4px;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(20,40,50,.4)}
+    .grip.o::before{background:var(--causal-green)} .grip.c::before{background:var(--causal-red)}
     .grip.draggable{cursor:grab}
-    .grip.draggable:active{cursor:grabbing;filter:brightness(1.12)}
-    .grip.draggable:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
-    .grip::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:2px;height:12px;border-radius:1px;background:rgba(255,255,255,.85)}
-    .grip[aria-disabled=true]{cursor:default;opacity:.72}
+    .grip.draggable:active{cursor:grabbing}
+    .grip.draggable:active::before{filter:brightness(1.12)}
+    .grip.draggable:focus-visible::before{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}
+    .grip::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:2px;height:12px;border-radius:1px;background:rgba(255,255,255,.85);pointer-events:none}
+    .grip[aria-disabled=true]{cursor:default}
+    .grip[aria-disabled=true]::before{opacity:.72}
     .needle{position:absolute;top:16px;width:2px;height:24px;margin-left:-1px;background:var(--primary-text-color,#15262e);border-radius:2px;box-shadow:0 0 0 1px var(--card-background-color,#fff);z-index:5;pointer-events:none}
     .needle::after{content:"\u76EE\u524D";position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:calc(var(--fs)*0.52);font-weight:700;color:var(--card-background-color,#fff);background:var(--primary-text-color,#15262e);border-radius:3px;padding:0 4px;white-space:nowrap;line-height:1.6}
     .g-edge{position:absolute;top:45px;left:0;font-size:calc(var(--fs)*0.58);color:var(--secondary-text-color,#51636c)}
