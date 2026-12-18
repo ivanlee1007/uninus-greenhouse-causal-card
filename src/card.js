@@ -30,7 +30,13 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
       font-family:var(--paper-font-body1_-_font-family,"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif)}
     .causal-card *{box-sizing:border-box}
     .causal-card.theme-light{--card-background-color:#ffffff;--primary-text-color:#15262e;--secondary-text-color:#51636c;--divider-color:rgba(20,40,50,.1);--primary-color:#0a6ed1;--secondary-background-color:#eef1f3;--material-card-shadow:0 2px 6px rgba(20,40,50,.12);--causal-green:#1f883d;--causal-amber:#c2810a;--causal-red:#d93a3a}
-    .causal-card.theme-dark{--card-background-color:#1b2b33;--primary-text-color:#e9eff2;--secondary-text-color:#aec0c9;--divider-color:rgba(255,255,255,.26);--primary-color:#4a9eed;--secondary-background-color:#26383f;--material-card-shadow:0 2px 10px rgba(0,0,0,.45);--causal-green:#5fd88a;--causal-amber:#f7ba2e;--causal-red:#f87c7c;--cc-fab-a:#8aa5b1;--cc-fab-b:#617f8c;--cc-fab-c:#517080;--cc-fab-edge:#a7bec8}
+    .causal-card.theme-dark{--card-background-color:oklch(20% 0.025 255);--primary-text-color:oklch(96% 0.01 255);--secondary-text-color:oklch(80% 0.025 255);--divider-color:oklch(31% 0.03 255);--primary-color:oklch(76% 0.135 235);--secondary-background-color:oklch(24% 0.025 255);--material-card-shadow:0 8px 28px rgba(0,0,0,.5);--causal-green:oklch(77% 0.17 162);--causal-amber:oklch(83% 0.15 85);--causal-red:oklch(71% 0.19 25);--cc-fab-a:#7f98ab;--cc-fab-b:#587488;--cc-fab-c:#486579;--cc-fab-edge:#a2b8c8}
+    /* Dark-UI elevation ladder (current dark-UI guidance): ONE hue (blue-indigo 255), whisper chroma, each nesting level ~4-5 OKLCH lightness points lighter — page-floor darkest, card, then raised groups; crisp 1px borders (~1.2-1.6:1) draw boundaries instead of rainbow hues or harsh shadows. Decision log stays at group level with a whisper cyan tint + accent edge. Light mode untouched. */
+    .causal-card.theme-dark .group-sec{background:oklch(24.5% 0.025 255);border-color:oklch(33% 0.03 255);box-shadow:inset 0 1px 0 oklch(100% 0 0 / .04)}
+    .causal-card.theme-dark .la{background:color-mix(in srgb, var(--primary-color) 5%, oklch(24.5% 0.025 255));border-color:oklch(40% 0.06 235);border-left-color:var(--primary-color)}
+    /* Quiet-the-normal: with a calm reading the status/calibration badges go neutral, so only amber/red (action needed) stand out. Green stays reserved for the live result and the reading. */
+    .causal-card.theme-dark .status.green{background:color-mix(in srgb,var(--primary-text-color,#15262e) 7%,transparent);color:var(--secondary-text-color,#51636c)}
+    .causal-card.theme-dark .conf.calibrated{background:color-mix(in srgb,var(--primary-text-color,#15262e) 7%,transparent);color:var(--secondary-text-color,#51636c)}
     .hdr{display:flex;align-items:center;gap:8px;margin-bottom:11px}
     .hdr .ico{width:calc(var(--fs)*1.2);height:calc(var(--fs)*1.2);flex:0 0 calc(var(--fs)*1.2);color:var(--causal-amber)}
     .hdr .title{font-size:calc(var(--fs)*1.15);font-weight:800;letter-spacing:.5px}
@@ -536,17 +542,22 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const zone = zoneFor(state.lux, open, close);
 
     const gauge = root.querySelector('[data-gauge]');
-    // Dark mode: raise zone opacity so the bands stay clearly visible on the dark
-    // card background (the 72/78% mixes read as muddy there); light mode unchanged.
+    // Dark mode "current zone lit, others recede": the zone the reading sits in keeps
+    // full presence; the other two drop back so a wide red band doesn't cry wolf while
+    // the reading is calm. Light mode keeps its flat, evenly-visible bands.
     const dz = this._resolveThemeClass(config) === 'theme-dark';
-    const zg = dz ? 92 : 72, za = dz ? 94 : 78;
+    let zg, za, zr;
+    if (dz) {
+      if (zone === 'unknown') { zg = za = zr = 55; }
+      else { const base = 40, lit = 88; zg = zone === 'green' ? lit : base; za = zone === 'amber' ? lit : base; zr = zone === 'red' ? lit : base; }
+    } else { zg = 72; za = 78; zr = 72; }
     gauge.style.background = `linear-gradient(90deg,
       color-mix(in srgb, var(--causal-green) ${zg}%, transparent) 0%,
       color-mix(in srgb, var(--causal-green) ${zg}%, transparent) ${po}%,
       color-mix(in srgb, var(--causal-amber) ${za}%, transparent) ${po}%,
       color-mix(in srgb, var(--causal-amber) ${za}%, transparent) ${pc}%,
-      color-mix(in srgb, var(--causal-red) ${zg}%, transparent) ${pc}%,
-      color-mix(in srgb, var(--causal-red) ${zg}%, transparent) 100%)`;
+      color-mix(in srgb, var(--causal-red) ${zr}%, transparent) ${pc}%,
+      color-mix(in srgb, var(--causal-red) ${zr}%, transparent) 100%)`;
 
     const needle = root.querySelector('[data-needle]');
     if (needle) needle.style.left = `${pn}%`;
