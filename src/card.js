@@ -30,7 +30,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
       font-family:var(--paper-font-body1_-_font-family,"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif)}
     .causal-card *{box-sizing:border-box}
     .causal-card.theme-light{--card-background-color:#ffffff;--primary-text-color:#15262e;--secondary-text-color:#51636c;--divider-color:rgba(20,40,50,.1);--primary-color:#0a6ed1;--secondary-background-color:#eef1f3;--material-card-shadow:0 2px 6px rgba(20,40,50,.12);--causal-green:#1f883d;--causal-amber:#c2810a;--causal-red:#d93a3a}
-    .causal-card.theme-dark{--card-background-color:#1b2b33;--primary-text-color:#e9eff2;--secondary-text-color:#aec0c9;--divider-color:rgba(255,255,255,.15);--primary-color:#4a9eed;--secondary-background-color:#26383f;--material-card-shadow:0 2px 10px rgba(0,0,0,.45);--causal-green:#4cc472;--causal-amber:#e0a528;--causal-red:#f06565;--cc-fab-a:#8aa5b1;--cc-fab-b:#617f8c;--cc-fab-c:#517080;--cc-fab-edge:#a7bec8}
+    .causal-card.theme-dark{--card-background-color:#1b2b33;--primary-text-color:#e9eff2;--secondary-text-color:#aec0c9;--divider-color:rgba(255,255,255,.26);--primary-color:#4a9eed;--secondary-background-color:#26383f;--material-card-shadow:0 2px 10px rgba(0,0,0,.45);--causal-green:#5fd88a;--causal-amber:#f7ba2e;--causal-red:#f87c7c;--cc-fab-a:#8aa5b1;--cc-fab-b:#617f8c;--cc-fab-c:#517080;--cc-fab-edge:#a7bec8}
     .hdr{display:flex;align-items:center;gap:8px;margin-bottom:11px}
     .hdr .ico{width:calc(var(--fs)*1.2);height:calc(var(--fs)*1.2);flex:0 0 calc(var(--fs)*1.2);color:var(--causal-amber)}
     .hdr .title{font-size:calc(var(--fs)*1.15);font-weight:800;letter-spacing:.5px}
@@ -232,6 +232,40 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     };
   }
 
+  // Resolve the effective theme class. Explicit config.theme wins; otherwise
+  // auto-detect HA's light/dark mode so the card matches the dashboard instead
+  // of falling back to light-only colors (the old 'theme-auto' had no CSS rule).
+  _resolveThemeClass(config) {
+    if (config.theme === 'dark') return 'theme-dark';
+    if (config.theme === 'light') return 'theme-light';
+    return this._haDark() ? 'theme-dark' : 'theme-light';
+  }
+
+  // True when HA is currently dark: measure the luminance of a theme background
+  // variable (inherited from HA, works with any HA theme incl. custom ones),
+  // falling back to the system preference.
+  _haDark() {
+    try {
+      const root = getComputedStyle(document.documentElement);
+      let v = root.getPropertyValue('--card-background-color').trim()
+        || getComputedStyle(this).getPropertyValue('--card-background-color').trim()
+        || root.getPropertyValue('--primary-background-color').trim();
+      if (!v) return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      let r, g, b;
+      if (v[0] === '#') {
+        if (v.length >= 7) { r = parseInt(v.slice(1, 3), 16); g = parseInt(v.slice(3, 5), 16); b = parseInt(v.slice(5, 7), 16); }
+        else if (v.length >= 4) { r = parseInt(v[1] + v[1], 16); g = parseInt(v[2] + v[2], 16); b = parseInt(v[3] + v[3], 16); }
+      } else {
+        const m = v.match(/[\d.]+/g);
+        if (m && m.length >= 3) { r = +m[0]; g = +m[1]; b = +m[2]; }
+      }
+      if (r == null || isNaN(r) || isNaN(g) || isNaN(b)) return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5;
+    } catch (e) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+  }
+
   // ---- render ----
   _render() {
     if (!this.shadowRoot) return;
@@ -244,7 +278,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const title = config.title || (state.hasCover ? '遮蔭' : '遮蔭因果卡');
     const canDrag = this._canDrag();
     const missing = state.covers.length === 0 && !config.light_sensor;
-    const themeClass = config.theme === 'dark' ? 'theme-dark' : config.theme === 'light' ? 'theme-light' : 'theme-auto';
+    const themeClass = this._resolveThemeClass(config);
 
     // Preserve the details drawer's open state across re-renders: a background
     // hass update rebuilds the shadow DOM and would otherwise snap it shut.
@@ -408,7 +442,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
 
   _renderMulti(config) {
     if (!this.shadowRoot) return;
-    const themeClass = config.theme === 'dark' ? 'theme-dark' : config.theme === 'light' ? 'theme-light' : 'theme-auto';
+    const themeClass = this._resolveThemeClass(config);
     const gss = this._groupStates();
     const title = config.title || '遮蔭';
     const totalCovers = gss.reduce((n, g) => n + g.state.covers.length, 0);
@@ -502,13 +536,17 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     const zone = zoneFor(state.lux, open, close);
 
     const gauge = root.querySelector('[data-gauge]');
+    // Dark mode: raise zone opacity so the bands stay clearly visible on the dark
+    // card background (the 72/78% mixes read as muddy there); light mode unchanged.
+    const dz = this._resolveThemeClass(config) === 'theme-dark';
+    const zg = dz ? 92 : 72, za = dz ? 94 : 78;
     gauge.style.background = `linear-gradient(90deg,
-      color-mix(in srgb, var(--causal-green) 72%, transparent) 0%,
-      color-mix(in srgb, var(--causal-green) 72%, transparent) ${po}%,
-      color-mix(in srgb, var(--causal-amber) 78%, transparent) ${po}%,
-      color-mix(in srgb, var(--causal-amber) 78%, transparent) ${pc}%,
-      color-mix(in srgb, var(--causal-red) 72%, transparent) ${pc}%,
-      color-mix(in srgb, var(--causal-red) 72%, transparent) 100%)`;
+      color-mix(in srgb, var(--causal-green) ${zg}%, transparent) 0%,
+      color-mix(in srgb, var(--causal-green) ${zg}%, transparent) ${po}%,
+      color-mix(in srgb, var(--causal-amber) ${za}%, transparent) ${po}%,
+      color-mix(in srgb, var(--causal-amber) ${za}%, transparent) ${pc}%,
+      color-mix(in srgb, var(--causal-red) ${zg}%, transparent) ${pc}%,
+      color-mix(in srgb, var(--causal-red) ${zg}%, transparent) 100%)`;
 
     const needle = root.querySelector('[data-needle]');
     if (needle) needle.style.left = `${pn}%`;
