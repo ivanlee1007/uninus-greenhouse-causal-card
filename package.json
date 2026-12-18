@@ -1,6 +1,6 @@
 {
   "name": "uninus-greenhouse-causal-card",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Home Assistant greenhouse causal card — shows why a facility device is in its current state (environment-driven decisions). v1: shades with draggable light thresholds.",
   "type": "module",
   "main": "uninus-greenhouse-causal-card.js",

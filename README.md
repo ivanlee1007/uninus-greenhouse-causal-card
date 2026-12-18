@@ -11,6 +11,7 @@ A Lovelace custom card for Home Assistant that shows **the "cause and effect" of
 - **Decision light gauge**: three-zone light scale (green = supports opening / amber = hysteresis / red = supports closing), needle = current light.
 - **Drag thresholds directly on the gauge**: green grip = open threshold, red grip = close threshold; drag to adjust (writes back to `input_number`), keyboard `←` `→` also works. Enabled only for admins while connected.
 - **Last-action causal chain**: light reason → time → result.
+- **Editable rules with live values**: the details-drawer text is user-editable (`rules_text`, font size via `rules_font_size`) and can embed `{{ states('entity') }}` / `{{ states('entity').attributes.attr }}` — substituted with live entity values (numbers thousands-formatted) on every update. Only the `states('...')` pattern resolves client-side; full Jinja2 needs a HA template sensor.
 - **Command-level motor wording**: 待機 / 移動中 — never claims "physically confirmed".
 - **Read-only**: this card performs no open/stop/close (avoids duplicate control with rollup-card).
 
@@ -66,11 +67,13 @@ threshold_close: input_number.outer_shade_close_th
 | `threshold_open` / `threshold_close` | entity | | `input_number.*` thresholds (draggable on the gauge) |
 | `scale_max` | number | `24000` | Light gauge scale maximum |
 | `unit` | string | `lx` | Light unit |
+| `rules_text` | string | | Custom rules text for the details drawer. Empty = built-in default. Supports `{{ states('entity') }}` / `{{ states('entity').attributes.attr }}` templates (live values). |
+| `rules_font_size` | number | `0` | Rules text font size in px. `0` = auto (scales with the card). |
 | `show_gauge` | bool | `true` | Show the light gauge (with draggable thresholds) |
 | `show_last_action` | bool | `true` | Show the last-action causal chain |
 | `show_confidence` | bool | `true` | Show the position confidence badge |
 | `draggable_thresholds` | bool | `true` | Allow dragging thresholds on the gauge (admin only) |
-| `show_details` | bool | `false` | Show the rules / data details section |
+| `show_details` | bool | `false` | Show the editable rules details drawer |
 
 ## Roadmap
 
