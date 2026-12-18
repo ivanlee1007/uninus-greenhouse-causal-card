@@ -16,6 +16,7 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
     .field.full{grid-column:1/-1}
     label{font-size:11px;color:var(--secondary-text-color,#51636c)}
     input,select{width:100%;min-width:0;height:40px;box-sizing:border-box;padding:0 10px;border:1px solid var(--divider-color,#bbb);border-radius:9px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);font:inherit}
+    textarea{width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid var(--divider-color,#bbb);border-radius:9px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#15262e);font:inherit;line-height:1.5;resize:vertical;min-height:56px}
     ha-entity-picker{display:block;min-width:0}
     .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
     .switch input{width:18px;height:18px}
@@ -95,6 +96,10 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
     return `<div class="field ${full ? 'full' : ''}"><label>${escapeHtml(label)}</label><input data-property="${property}" value="${escapeHtml(value)}"></div>`;
   }
 
+  _textarea(property, label, value, placeholder = '') {
+    return `<div class="field full"><label>${escapeHtml(label)}</label><textarea data-property="${property}" rows="3" placeholder="${escapeHtml(placeholder)}">${escapeHtml(value)}</textarea></div>`;
+  }
+
   _entity(property, label, value, domains = []) {
     const domainData = escapeHtml(domains.join(','));
     const allowCustom = domains.length ? '' : 'allow-custom-entity';
@@ -158,12 +163,17 @@ export class UninusGreenhouseCausalCardEditor extends HTMLElement {
         ${this._text('unit', '單位', c.unit)}
       </div></section>
 
+      <section class="section"><h3>規則說明（詳細抽屜）</h3><div class="grid">
+        ${this._textarea('rules_text', '規則內容（留空＝用預設文字）', c.rules_text, '決策光照低於開啟門檻持續 → 開；高於關閉門檻持續 → 關（遲滯區內維持）。')}
+        <div class="field"><label>規則文字大小（px，0＝自動）</label><input type="number" min="0" step="1" data-number="true" data-property="rules_font_size" value="${c.rules_font_size}"></div>
+      </div></section>
+
       <section class="section"><h3>顯示選項</h3><div class="grid">
         ${this._toggle('show_gauge', '光照儀表（含可拖曳門檻）', c.show_gauge)}
         ${this._toggle('show_last_action', '最後動作（因果鏈）', c.show_last_action)}
         ${this._toggle('show_confidence', '位置可信度徽章', c.show_confidence)}
         ${this._toggle('draggable_thresholds', '門檻可於面板拖曳（僅管理員）', c.draggable_thresholds)}
-        ${this._toggle('show_details', '詳細（規則/資料）', c.show_details)}
+        ${this._toggle('show_details', '詳細（規則）', c.show_details)}
       </div></section>
     </div>`;
 

@@ -122,7 +122,7 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
     summary{cursor:pointer;font-size:calc(var(--fs)*0.66);color:var(--secondary-text-color,#51636c);list-style:none}
     summary::-webkit-details-marker{display:none}
     summary::before{content:"▸ ";color:var(--primary-color,#0a6ed1)}
-    .more{font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c);line-height:1.6;margin-top:6px}
+    .more{font-size:calc(var(--fs)*0.62);color:var(--secondary-text-color,#51636c);line-height:1.6;margin-top:6px;white-space:pre-line}
     .more b{color:var(--primary-text-color,#15262e)}
     .empty{padding:8px 2px;color:var(--secondary-text-color,#51636c);font-size:calc(var(--fs)*0.7);line-height:1.6}
   `;
@@ -337,11 +337,11 @@ export class UninusGreenhouseCausalCard extends HTMLElement {
 
   _renderDetails(state) {
     const config = this._config;
+    const fallback = '決策光照低於開啟門檻持續 → 開；高於關閉門檻持續 → 關（遲滯區內維持）。';
+    const rules = (config.rules_text || '').trim() || fallback;
+    const size = config.rules_font_size > 0 ? ` style="font-size:${config.rules_font_size}px"` : '';
     return `
-      <details><summary>規則 · 資料</summary><div class="more">
-        <b>規則</b>：決策光照低於開啟門檻持續 → 開；高於關閉門檻持續 → 關（遲滯區內維持）。<br>
-        <b>資料</b>：位置讀自 rollup 整合 cover（current_position／coverage_position），為估算位置、非物理回授；門檻來自 input_number，可在色帶上直接拖曳調整。
-      </div></details>`;
+      <details><summary>規則</summary><div class="more"${size}>${escapeHtml(rules)}</div></details>`;
   }
 
   // ---- targeted gauge paint (used during drag; never rebuilds grip DOM) ----

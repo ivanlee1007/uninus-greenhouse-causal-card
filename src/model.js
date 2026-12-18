@@ -28,6 +28,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   scale_max: 24000,
   unit: 'lx',
   light_label: '',
+  rules_text: '',
+  rules_font_size: 0,
   show_gauge: true,
   show_last_action: true,
   show_confidence: true,
@@ -80,6 +82,7 @@ function normalizeCoverList(covers, cover) {
 export function normalizeConfig(input) {
   const value = input && typeof input === 'object' ? input : {};
   const scaleMax = Number(value.scale_max);
+  const rulesFontSize = Number(value.rules_font_size);
   return {
     type: DEFAULT_CONFIG.type,
     title: str(value.title),
@@ -94,6 +97,8 @@ export function normalizeConfig(input) {
     scale_max: Number.isFinite(scaleMax) && scaleMax > 0 ? Math.round(scaleMax) : DEFAULT_CONFIG.scale_max,
     unit: str(value.unit, DEFAULT_CONFIG.unit),
     light_label: str(value.light_label),
+    rules_text: str(value.rules_text),
+    rules_font_size: Number.isFinite(rulesFontSize) && rulesFontSize > 0 ? Math.round(rulesFontSize) : 0,
     show_gauge: bool(value.show_gauge, true),
     show_last_action: bool(value.show_last_action, true),
     show_confidence: bool(value.show_confidence, true),

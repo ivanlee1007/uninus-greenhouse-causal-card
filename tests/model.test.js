@@ -52,6 +52,20 @@ test('normalizeConfig: light_label defaults empty and trims', () => {
   assert.equal(normalizeConfig({ light_label: '  自訂光照  ' }).light_label, '自訂光照');
 });
 
+test('normalizeConfig: rules_text defaults empty and trims', () => {
+  assert.equal(normalizeConfig({}).rules_text, '');
+  assert.equal(normalizeConfig({ rules_text: '  自訂規則  ' }).rules_text, '自訂規則');
+});
+
+test('normalizeConfig: rules_font_size defaults 0, coerces positive int, clamps invalid to 0', () => {
+  assert.equal(normalizeConfig({}).rules_font_size, 0);
+  assert.equal(normalizeConfig({ rules_font_size: '14' }).rules_font_size, 14);
+  assert.equal(normalizeConfig({ rules_font_size: 16.7 }).rules_font_size, 17);
+  assert.equal(normalizeConfig({ rules_font_size: 0 }).rules_font_size, 0);
+  assert.equal(normalizeConfig({ rules_font_size: -5 }).rules_font_size, 0);
+  assert.equal(normalizeConfig({ rules_font_size: 'abc' }).rules_font_size, 0);
+});
+
 test('resolveShadeState: lightName from sensor friendly_name', () => {
   const states = { 'sensor.lux': { state: '12000', attributes: { friendly_name: '溫室光照計' } } };
   const s = resolveShadeState(states, normalizeConfig({ light_sensor: 'sensor.lux' }));

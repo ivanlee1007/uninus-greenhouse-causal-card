@@ -127,3 +127,18 @@ test('editor supports a multi-cover list (add/remove rows of cover entity picker
     assert.match(text, new RegExp(escapeRe(marker)));
   }
 });
+
+test('rules drawer text is user-editable (rules_text) with an optional font-size override', async () => {
+  const card = await source('src/card.js');
+  const editor = await source('src/editor.js');
+  // both card and editor reference the new rules config keys
+  for (const marker of ['rules_text', 'rules_font_size']) {
+    assert.match(card, new RegExp(escapeRe(marker)));
+    assert.match(editor, new RegExp(escapeRe(marker)));
+  }
+  // the editor gained a textarea helper for multi-line rules
+  assert.match(editor, /_textarea/);
+  // the drawer summary is now just 規則 (the 資料 paragraph was removed)
+  assert.doesNotMatch(card, /規則 · 資料/);
+  assert.match(card, /<summary>規則<\/summary>/);
+});
